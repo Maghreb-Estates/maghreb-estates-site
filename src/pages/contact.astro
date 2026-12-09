@@ -137,9 +137,14 @@ const path = '/contact/';
       if (project) {
         var berichtEl = document.getElementById('bericht');
         if (berichtEl && !berichtEl.value) {
-          berichtEl.value = 'Ik heb interesse in het project ' + project
-            + (stadParam ? ' in ' + stadParam : '')
-            + ' en ontvang graag meer informatie.';
+          // vraag=beschikbaarheid|bezichtiging komt van de knoppen op de projectpagina.
+          var vraag = params.get('vraag');
+          var waar = project + (stadParam ? ' in ' + stadParam : '');
+          berichtEl.value = vraag === 'beschikbaarheid'
+            ? 'Ik heb interesse in ' + waar + '. Welke woningen of kavels zijn op dit moment beschikbaar, en wat zijn de actuele prijzen?'
+            : vraag === 'bezichtiging'
+              ? 'Ik wil graag een bezichtiging plannen voor ' + waar + '. Mijn voorkeursdata en vragen zijn:'
+              : 'Ik heb interesse in het project ' + waar + ' en ontvang graag meer informatie.';
         }
       }
 

@@ -1,0 +1,26 @@
+---
+// Plattegronden, masterplan en situatiekaart van een project. Opent in dezelfde
+// lightbox als de fotogalerij (ProjectGallery): de beelden staan daar in de
+// lightbox-data direct ná de foto's, dus de index begint bij `start`.
+// Plannen worden volledig getoond (object-fit: contain), nooit bijgesneden.
+import { Image } from 'astro:assets';
+import type { ProjectFoto } from '../data/projecten';
+import { standaardTaal, type Taal } from '../i18n/config';
+import { aanbodUi } from '../i18n/aanbod';
+
+interface Props { plannen: ProjectFoto[]; start: number; taal?: Taal }
+const { plannen, start, taal = standaardTaal } = Astro.props;
+const ui = aanbodUi[taal];
+---
+{plannen.length > 0 && (
+  <div class="pplannen">
+    {plannen.map((f, i) => (
+      <figure class="pplannen__item">
+        <button class="pplannen__knop" type="button" data-lightbox={start + i} aria-label={`${f.alt} — ${ui.openGalerij}`}>
+          <Image src={f.src} alt={f.alt} widths={[400, 800]} sizes="(max-width: 640px) 100vw, 380px" loading="lazy" class="pplannen__img" />
+        </button>
+        <figcaption class="pplannen__tekst">{f.alt}</figcaption>
+      </figure>
+    ))}
+  </div>
+)}

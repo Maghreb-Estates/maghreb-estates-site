@@ -51,6 +51,20 @@ const $ = id => document.getElementById(id);
 const P = [
   { slug: 'domaine-achakar', naam: "Le Domaine d'Achakar", stad: 'tanger', stadNaam: 'Tanger', wijk: 'Achakar', dev: '', type: 'Bouwgrond', prijs: 'Op aanvraag', kort: '39.051 m² getitelde grond, zone A2, 17.180 m² bebouwbaar' },
   { slug: 'nest', naam: 'Nest', stad: 'tanger', stadNaam: 'Tanger', wijk: 'Route de Rabat', dev: '', type: 'Appartementen', prijs: 'ca. 11.000 MAD/m²', kort: '2 slaapkamers, 68 tot 82 m², zwembad en parking' },
+  // Nieuwbouw van aanbodpartners (dec. 2026): alleen NL, voorraad niet bevestigd → status 'opvragen'.
+  { slug: 'honest-prestige', naam: 'Honest Prestige', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Guéliz', dev: '', type: 'Appartementen, Handelsruimten', prijs: 'Op aanvraag', kort: 'In aanbouw: studio’s, appartementen, duplexen, dakzwembad', talen: ['nl'], status: 'opvragen' },
+  { slug: 'honest-prestige-2', naam: 'Honest Prestige 2', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Guéliz', dev: '', type: 'Appartementen, Handelsruimten', prijs: 'Vanaf 1.590.000 MAD', kort: '1–3 slaapkamers en duplexen, oplevering gepland juni 2028 (volgens ontwikkelaar)', talen: ['nl'], status: 'opvragen' },
+  { slug: 'oceanid-residence', naam: 'Océanid Résidence', stad: 'casablanca', stadNaam: 'Casablanca', wijk: 'Dar Bouazza', dev: '', type: 'Appartementen, Handelsruimten', prijs: 'Op aanvraag', kort: 'Studio’s en 1–3 slaapkamers, 36–91 m², zwembaden', talen: ['nl'], status: 'opvragen' },
+  { slug: 'lilia-flores', naam: 'Lilia Flores', stad: 'casablanca', stadNaam: 'Casablanca', wijk: 'Dar Bouazza', dev: '', type: 'Appartementen, Handelsruimten', prijs: 'Op aanvraag', kort: '77 appartementen 40–105 m², 33 winkels, zwembad', talen: ['nl'], status: 'opvragen' },
+  { slug: 'city-zen-bouskoura', naam: 'CityZen Bouskoura', stad: 'casablanca', stadNaam: 'Casablanca', wijk: 'Bouskoura', dev: '', type: 'Bouwgrond', prijs: 'Op aanvraag', kort: '302 kavels 200–400 m² voor villa’s, 15 ha', talen: ['nl'], status: 'opvragen' },
+  { slug: 'atlas-signature', naam: 'Atlas Signature', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Palmeraie', dev: '', type: 'Bouwgrond, Villa’s', prijs: 'Op aanvraag', kort: '118 villakavels 400–690 m² en villa’s met 4 of 5 suites', talen: ['nl'], status: 'opvragen' },
+  { slug: 'akenza-golf-resort', naam: 'Akenza Golf Resort', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Route de Tahanaout', dev: '', type: 'Bouwgrond', prijs: 'Op aanvraag', kort: '150 getitelde villakavels in een golfresort, 4 fasen', talen: ['nl'], status: 'opvragen' },
+  { slug: 'lhermitage-gueliz', naam: 'L’Hermitage Guéliz', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Guéliz', dev: '', type: 'Appartementen', prijs: 'Op aanvraag', kort: 'Studio’s, binnen- en buitenzwembad, conciërge', talen: ['nl'], status: 'opvragen' },
+  { slug: 'jnane-el-ali-gueliz', naam: 'Jnane El Ali Guéliz', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Guéliz', dev: '', type: 'Appartementen', prijs: 'Op aanvraag', kort: 'Appartementen rond grote tuin, 4 zwembaden, speeltuin', talen: ['nl'], status: 'opvragen' },
+  { slug: 'le-pavillon-gueliz-1', naam: 'Le Pavillon Guéliz 1', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Guéliz', dev: '', type: 'Appartementen', prijs: 'Op aanvraag', kort: 'Appartementen met binnenhof, binnen- en buitenzwembad', talen: ['nl'], status: 'opvragen' },
+  { slug: 'le-pavillon-gueliz-2', naam: 'Le Pavillon Guéliz 2', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Guéliz', dev: '', type: 'Appartementen', prijs: 'Op aanvraag', kort: 'Appartementen, binnen- en buitenzwembad, jacuzzi', talen: ['nl'], status: 'opvragen' },
+  { slug: 'le-mirage-gueliz', naam: 'Le Mirage Guéliz', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Guéliz', dev: '', type: 'Appartementen', prijs: 'Op aanvraag', kort: 'Appartementen, zwembaden, verwarmde jacuzzi, conciërge', talen: ['nl'], status: 'opvragen' },
+  { slug: 'terre-datlas', naam: 'Terre d’Atlas', stad: 'marrakech', stadNaam: 'Marrakech', wijk: 'Bd Mohammed VI', dev: '', type: 'Bouwgrond', prijs: 'Op aanvraag', kort: 'Villakavels 500–800 m² op 10 ha, overdekte zwembaden', talen: ['nl'], status: 'opvragen' },
 ];
 const base = 'https://maghreb-estates.com';
 const url = (p, l) => l === 'nl' ? `${base}/aanbod/${p.stad}/${p.slug}/` : `${base}/${l}/properties/${p.stad}/${p.slug}/`;
@@ -66,8 +80,8 @@ function draw() {
     <td>${esc(p.wijk)}<div class="sm">${esc(p.stadNaam)}</div></td>
     <td>${esc(p.dev || '–')}</td>
     <td class="mono" style="white-space:nowrap">${esc(p.prijs)}</td>
-    <td><span class="st">Beschikbaar</span></td>
-    <td style="white-space:nowrap">${['nl', 'en', 'fr', 'ar'].map(l => `<a class="lang" href="${url(p, l)}" target="_blank" rel="noopener">${l.toUpperCase()}</a>`).join(' ')}</td>
+    <td>${p.status === 'opvragen' ? '<span class="st soon">Beschikbaarheid opvragen</span>' : '<span class="st">Beschikbaar</span>'}</td>
+    <td style="white-space:nowrap">${(p.talen || ['nl', 'en', 'fr', 'ar']).map(l => `<a class="lang" href="${url(p, l)}" target="_blank" rel="noopener">${l.toUpperCase()}</a>`).join(' ')}</td>
     <td><div class="acts"><button class="btn sm outline" data-cp="${p.slug}">Kopieer link</button><button class="btn sm accent" data-wa="${p.slug}">WhatsApp</button></div></td>
   </tr>`).join('') || '<tr><td colspan="8" class="empty">Geen projecten gevonden</td></tr>';
   document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => ME.copy(url(P.find(p => p.slug === b.dataset.cp), 'nl')));

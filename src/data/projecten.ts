@@ -17,6 +17,9 @@
 import type { ImageMetadata } from 'astro';
 import { aaferProjecten } from './projectenAafer';
 import { allaliProjecten } from './projectenAllali';
+import { honestProjecten } from './projectenHonest';
+import { lysProjecten } from './projectenLys';
+import { lamineProjecten } from './projectenLamine';
 
 // -- Nest (Tanger · Route de Rabat) -----------------------------------------
 import nestGevel from '../assets/aanbod/nest/nest-tanger-gevel-schemering.jpg';
@@ -37,6 +40,18 @@ import daStrand from '../assets/aanbod/domaine-achakar/domaine-achakar-tanger-st
 export interface ProjectFoto {
   src: ImageMetadata;
   alt: string;
+  /** Render/visualisatie in plaats van een foto: de galerij toont dan het label "Artist impression". */
+  impressie?: boolean;
+}
+
+/** INTERNE bronvermelding per project (wordt nergens publiek getoond). */
+export interface ProjectBron {
+  url: string;
+  /** 'online' = officiële website/brochure online; 'ontvangen' = rechtstreeks van de partner ontvangen. */
+  soort: 'online' | 'ontvangen';
+  /** Controledatum (JJJJ-MM-DD). */
+  gecontroleerd: string;
+  notitie?: string;
 }
 
 /** Eén kenmerk in de kerninformatie-strook (label + waarde). */
@@ -90,6 +105,18 @@ export interface Project {
   thumb: ProjectFoto;
   /** Volledige galerij (hero mag hierin herhaald worden of niet). */
   galerij: ProjectFoto[];
+  /** Plattegronden, masterplan en situatiekaart: eigen strook op de detailpagina, zelfde lightbox. */
+  plattegronden?: ProjectFoto[];
+  /**
+   * Alleen `true` als de actuele voorraad schriftelijk door de partner is bevestigd.
+   * Anders (standaard) toont de detailpagina "Vraag de actuele beschikbaarheid op":
+   * een website of brochure is geen bewijs van beschikbaarheid.
+   */
+  voorraadBevestigd?: boolean;
+  /** INTERN — partner/ontwikkelaar achter het project; niet publiek getoond. */
+  partner?: string;
+  /** INTERN — bronnen met soort en controledatum; niet publiek getoond. */
+  bronnen?: ProjectBron[];
 }
 
 export const projecten: Project[] = [
@@ -204,6 +231,11 @@ export const projecten: Project[] = [
 
   // ── PARTNER GROUPE ALLALI — zie projectenAllali.ts ────────────────────────
   ...allaliProjecten,
+
+  // ── AANBODPARTNERS DECEMBER 2026 — zie projectenHonest/Lys/Lamine.ts ─────
+  ...honestProjecten,
+  ...lysProjecten,
+  ...lamineProjecten,
 ];
 
 // -- Afgeleide helpers -------------------------------------------------------
@@ -226,6 +258,23 @@ export const uitgelichteProjecten = uitgelichteSlugs.map((slug) => {
   if (!p) throw new Error(`Uitgelicht project ontbreekt: ${slug}`);
   return p;
 });
+
+/** Typefilter op de aanbodpagina: projecttypen gegroepeerd tot vier hoofdcategorieën. */
+export const typeFilters = [
+  { slug: 'appartementen', label: 'Appartementen' },
+  { slug: 'villas', label: "Villa's" },
+  { slug: 'bouwgrond', label: 'Bouwgrond' },
+  { slug: 'handelsruimten', label: 'Handelsruimten' },
+] as const;
+const typeNaarFilter: Record<string, string> = {
+  Appartementen: 'appartementen', Penthouses: 'appartementen', "Studio's": 'appartementen', Duplexen: 'appartementen',
+  "Villa's": 'villas',
+  Bouwgrond: 'bouwgrond', Bouwkavels: 'bouwgrond', Villakavels: 'bouwgrond',
+  Handelsruimten: 'handelsruimten',
+};
+/** Filtercategorieën van een project (bv. ['appartementen', 'handelsruimten']). */
+export const typeCategorieen = (p: Project) =>
+  [...new Set(p.types.map((t) => typeNaarFilter[t]).filter(Boolean))];
 
 /** Projecten van één stad. */
 export const projectenVoorStad = (stad: string) => projecten.filter((p) => p.stad === stad);
