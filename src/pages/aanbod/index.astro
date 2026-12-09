@@ -6,7 +6,7 @@ import ProjectCard from '../../components/ProjectCard.astro';
 import Faq from '../../components/Faq.astro';
 import LeadCta from '../../components/LeadCta.astro';
 import VerderLezen from '../../components/VerderLezen.astro';
-import { projecten, stedenMetAanbod, stadPad } from '../../data/projecten';
+import { projecten, stedenMetAanbod, stadPad, typeFilters, typeCategorieen } from '../../data/projecten';
 import { faqSchema, serviceSchema } from '../../data/schema';
 import { aanbodAlternates } from '../../i18n/aanbod';
 
@@ -14,9 +14,10 @@ const path = '/aanbod/';
 const { alternates, xDefault } = aanbodAlternates({ soort: 'hub' });
 
 const faqs = [
-  { q: 'Welke vastgoedprojecten biedt Maghreb Estates aan?', a: 'Wij begeleiden op dit moment de aankoop van geselecteerde nieuwbouw- en projectwoningen in Tanger, Tétouan, M’diq, Cabo Negro, Martil, Marrakech, Casablanca en Mohammedia. Ons aanbod groeit doordat wij samenwerken met lokale ontwikkelaars; nieuwe projecten voegen wij toe zodra de gegevens en voorwaarden gecontroleerd zijn.' },
+  { q: 'Welke vastgoedprojecten biedt Maghreb Estates aan?', a: 'Wij begeleiden op dit moment de aankoop van geselecteerde nieuwbouwappartementen, villa’s en bouwkavels in Tanger, Tétouan, M’diq, Cabo Negro, Martil, Marrakech, Casablanca (met Dar Bouazza en Bouskoura) en Mohammedia. Ons aanbod groeit doordat wij samenwerken met lokale ontwikkelaars; nieuwe projecten voegen wij toe zodra de gegevens en voorwaarden gecontroleerd zijn.' },
   { q: 'Kan ik als buitenlandse koper een appartement in deze projecten kopen?', a: 'Ja. Buitenlandse kopers kunnen vrijwel overal in Marokko onroerend goed kopen, ook op afstand met een volmacht. Wij controleren de eigendomstitel, het koopcontract en de betalingsroute en begeleiden de overdracht via de notaris.' },
   { q: 'Zijn de getoonde prijzen definitief?', a: 'Prijzen en beschikbaarheid verschillen per woningtype en per fase en kunnen wijzigen. Waar wij een prijs tonen, komt die van de ontwikkelaar. Wij bevestigen de actuele prijs en beschikbaarheid altijd voordat u een keuze maakt.' },
+  { q: 'Is elk getoond project nog beschikbaar?', a: 'Niet per definitie. Een projectpagina laat zien wat de ontwikkelaar over het project publiceert; dat zegt nog niets over de actuele voorraad. Uitverkochte projecten tonen wij niet. Per project kunt u de actuele beschikbaarheid opvragen: wij controleren die bij de ontwikkelaar voordat u een keuze maakt.' },
   { q: 'Wat kost het om Maghreb Estates in te schakelen?', a: 'Een eerste adviesgesprek is vrijblijvend. Wij bespreken vooraf helder hoe onze begeleiding werkt en wat u van ons kunt verwachten, zodat u zonder verplichtingen kunt oriënteren.' },
 ];
 ---
@@ -47,7 +48,7 @@ const faqs = [
   <section class="section">
     <div class="container prose" style="max-width:760px">
       <p><strong>Maghreb Estates begeleidt de aankoop van geselecteerde vastgoedprojecten in Marokko.</strong> Wij zijn geen projectontwikkelaar, maar uw onafhankelijke aanspreekpunt: wij verzamelen projecten van betrouwbare lokale ontwikkelaars, controleren de gegevens en begeleiden u van de eerste oriëntatie tot en met de overdracht bij de notaris.</p>
-      <p>Ons aanbod groeit stap voor stap. Elk project beoordelen wij op locatie, prijs, papieren en verhuurbaarheid, zodat u niet alleen een mooie foto ziet, maar ook weet waar u aan begint. Hieronder vindt u de projecten die wij op dit moment begeleiden, in Tanger, Tétouan, M’diq, Cabo Negro, Martil, Marrakech, Casablanca en Mohammedia.</p>
+      <p>Ons aanbod groeit stap voor stap. Elk project beoordelen wij op locatie, prijs, papieren en verhuurbaarheid, zodat u niet alleen een mooie foto ziet, maar ook weet waar u aan begint. Hieronder vindt u de projecten die wij op dit moment begeleiden, in Tanger, Tétouan, M’diq, Cabo Negro, Martil, Marrakech, Casablanca (met Dar Bouazza en Bouskoura) en Mohammedia: van appartementen in Guéliz tot villakavels rond Marrakech.</p>
     </div>
   </section>
 
@@ -56,19 +57,26 @@ const faqs = [
       <div class="section__header section__header--center">
         <p class="eyebrow">Beschikbare projecten</p>
         <h2>Onze <em>projecten</em> in Marokko</h2>
-        <p class="section__desc">Filter op stad of bekijk alle projecten. Klik een project aan voor foto's, ligging en volledige informatie.</p>
+        <p class="section__desc">Filter op stad en type, of bekijk alle projecten. Klik een project aan voor foto's, plattegronden, ligging en volledige informatie.</p>
       </div>
 
-      <div class="aanbod-filter" role="group" aria-label="Filter op stad">
-        <button type="button" class="aanbod-filter__knop is-actief" data-filter="alle" aria-pressed="true">Alle projecten</button>
+      <div class="aanbod-filter" role="group" aria-label="Filter op stad" data-filtergroep="stad">
+        <button type="button" class="aanbod-filter__knop is-actief" data-filter="alle" aria-pressed="true">Alle steden</button>
         {stedenMetAanbod.map((s) => (
           <button type="button" class="aanbod-filter__knop" data-filter={s.stad} aria-pressed="false">{s.stadNaam} ({s.aantal})</button>
         ))}
       </div>
+      <div class="aanbod-filter aanbod-filter--type" role="group" aria-label="Filter op type" data-filtergroep="type">
+        <button type="button" class="aanbod-filter__knop is-actief" data-filter="alle" aria-pressed="true">Alle typen</button>
+        {typeFilters.map((t) => (
+          <button type="button" class="aanbod-filter__knop" data-filter={t.slug} aria-pressed="false">{t.label}</button>
+        ))}
+      </div>
+      <p class="aanbod-filter__leeg" hidden>Geen projecten met deze combinatie. Kies een andere stad of een ander type.</p>
 
       <div class="aanbod-grid">
         {projecten.map((p, i) => (
-          <div class="aanbod-grid__item" data-stad={p.stad}>
+          <div class="aanbod-grid__item" data-stad={p.stad} data-types={typeCategorieen(p).join(' ')}>
             <ProjectCard project={p} headingLevel={3} sizes="(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 360px" eager={i === 0} />
           </div>
         ))}
@@ -104,19 +112,31 @@ const faqs = [
 </BaseLayout>
 
 <script>
-  const knoppen = document.querySelectorAll<HTMLButtonElement>('.aanbod-filter__knop');
+  // Twee gecombineerde filters: stad én type (een project kan meerdere typen hebben).
   const items = document.querySelectorAll<HTMLElement>('.aanbod-grid__item');
-  knoppen.forEach((knop) => {
-    knop.addEventListener('click', () => {
-      const filter = knop.dataset.filter;
-      knoppen.forEach((k) => {
-        const actief = k === knop;
-        k.classList.toggle('is-actief', actief);
-        k.setAttribute('aria-pressed', String(actief));
-      });
-      items.forEach((item) => {
-        const toon = filter === 'alle' || item.dataset.stad === filter;
-        item.hidden = !toon;
+  const leeg = document.querySelector<HTMLElement>('.aanbod-filter__leeg');
+  const keuze: Record<string, string> = { stad: 'alle', type: 'alle' };
+  const pasToe = () => {
+    let zichtbaar = 0;
+    items.forEach((item) => {
+      const stadOk = keuze.stad === 'alle' || item.dataset.stad === keuze.stad;
+      const typeOk = keuze.type === 'alle' || (item.dataset.types ?? '').split(' ').includes(keuze.type);
+      item.hidden = !(stadOk && typeOk);
+      if (!item.hidden) zichtbaar += 1;
+    });
+    if (leeg) leeg.hidden = zichtbaar > 0;
+  };
+  document.querySelectorAll<HTMLElement>('[data-filtergroep]').forEach((groep) => {
+    const knoppen = groep.querySelectorAll<HTMLButtonElement>('.aanbod-filter__knop');
+    knoppen.forEach((knop) => {
+      knop.addEventListener('click', () => {
+        keuze[groep.dataset.filtergroep as string] = knop.dataset.filter ?? 'alle';
+        knoppen.forEach((k) => {
+          const actief = k === knop;
+          k.classList.toggle('is-actief', actief);
+          k.setAttribute('aria-pressed', String(actief));
+        });
+        pasToe();
       });
     });
   });

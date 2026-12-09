@@ -13,15 +13,23 @@ import { aanbodUi } from '../i18n/aanbod';
 
 // `lazy`: voor een galerij lager op de pagina (bv. de verkoopcase), waar de
 // hoofdfoto niet het LCP-beeld is en dus niet met voorrang hoeft te laden.
-interface Props { fotos: ProjectFoto[]; projectNaam: string; taal?: Taal; binnenkort?: boolean; lazy?: boolean }
-const { fotos, projectNaam, taal = standaardTaal, binnenkort = false, lazy = false } = Astro.props;
+// `plannen`: plattegronden/masterplan die elders op de pagina staan (ProjectPlattegronden):
+// ze delen deze ene lightbox en volgen in de data direct na de foto's.
+interface Props { fotos: ProjectFoto[]; plannen?: ProjectFoto[]; projectNaam: string; taal?: Taal; binnenkort?: boolean; lazy?: boolean }
+const { fotos, plannen = [], projectNaam, taal = standaardTaal, binnenkort = false, lazy = false } = Astro.props;
 const ui = aanbodUi[taal];
 
 // Full-size webp voor in de lightbox (los van de kleinere grid-varianten).
+const alleBeelden = [...fotos, ...plannen];
 const full = await Promise.all(
-  fotos.map((f) => getImage({ src: f.src, width: 1600, format: 'webp' })),
+  alleBeelden.map((f) => getImage({ src: f.src, width: 1600, format: 'webp' })),
 );
-const lightboxData = fotos.map((f, i) => ({ src: full[i].src, alt: f.alt }));
+const lightboxData = alleBeelden.map((f, i) => ({
+  src: full[i].src,
+  alt: f.alt,
+  label: f.impressie ? ui.artistImpressie : '',
+}));
+const heeftImpressies = fotos.some((f) => f.impressie);
 
 const [hoofd, ...rest] = fotos;
 const zichtbareThumbs = rest.slice(0, 4);
@@ -42,6 +50,7 @@ const extra = rest.length - zichtbareThumbs.length; // aantal achter "alle foto'
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
       {fotos.length} {ui.fotos}
     </span>
+    {hoofd.impressie && !binnenkort && <span class="pgallery__label">{ui.artistImpressie}</span>}
     {binnenkort && (
       <span class="binnenkort-waas">
         <span class="binnenkort-waas__label">{ui.binnenkort}</span>
@@ -55,6 +64,7 @@ const extra = rest.length - zichtbareThumbs.length; // aantal achter "alle foto'
       {zichtbareThumbs.map((f, i) => (
         <button class="pgallery__thumb" type="button" data-lightbox={i + 1} aria-label={`${f.alt} — ${ui.openGalerij}`}>
           <Image src={f.src} alt={f.alt} widths={[240, 480]} sizes="200px" loading="lazy" class="pgallery__img" />
+          {f.impressie && <span class="pgallery__label pgallery__label--klein" aria-hidden="true">{ui.artistImpressie}</span>}
           {i === zichtbareThumbs.length - 1 && extra > 0 && (
             <span class="pgallery__meer" aria-hidden="true">+{extra}</span>
           )}
@@ -66,6 +76,7 @@ const extra = rest.length - zichtbareThumbs.length; // aantal achter "alle foto'
   <div class="pgallery__actie">
     <button class="btn btn--outline pgallery__alle" type="button" data-lightbox="0">{ui.bekijkAlleFotos}</button>
   </div>
+  {heeftImpressies && <p class="pgallery__noot">{ui.impressieNoot}</p>}
 </section>
 
 <div class:list={["lightbox", { "is-binnenkort": binnenkort }]} id="lightbox" role="dialog" aria-modal="true" aria-label={`${ui.fotos} — ${projectNaam}`} hidden>
@@ -85,7 +96,7 @@ const extra = rest.length - zichtbareThumbs.length; // aantal achter "alle foto'
     const box = document.getElementById('lightbox');
     const dataEl = document.getElementById('lightbox-data');
     if (!box || !dataEl) return;
-    const fotos: { src: string; alt: string }[] = JSON.parse(dataEl.textContent || '[]');
+    const fotos: { src: string; alt: string; label: string }[] = JSON.parse(dataEl.textContent || '[]');
     const imgEl = box.querySelector('.lightbox__img') as HTMLImageElement;
     const capEl = box.querySelector('.lightbox__caption') as HTMLElement;
     const knopVorige = box.querySelector('.lightbox__nav--vorige') as HTMLButtonElement;
@@ -97,7 +108,8 @@ const extra = rest.length - zichtbareThumbs.length; // aantal achter "alle foto'
       index = (i + fotos.length) % fotos.length;
       imgEl.src = fotos[index].src;
       imgEl.alt = fotos[index].alt;
-      capEl.textContent = `${fotos[index].alt} — ${index + 1}/${fotos.length}`;
+      const label = fotos[index].label ? ` (${fotos[index].label})` : '';
+      capEl.textContent = `${fotos[index].alt}${label} — ${index + 1}/${fotos.length}`;
     };
     const open = (i: number, from: HTMLElement) => {
       opener = from;

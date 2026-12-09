@@ -701,6 +701,10 @@ table.compare tr:last-child td, table.compare tr:last-child th { border-bottom: 
 }
 .aanbod-filter__knop:hover { border-color: var(--green-mid); color: var(--green-mid); }
 .aanbod-filter__knop.is-actief { background: var(--green); border-color: var(--green); color: var(--cream); }
+/* Tweede filterrij (type) direct onder de stadsfilter. */
+.aanbod-filter:has(+ .aanbod-filter--type) { margin-bottom: 12px; }
+.aanbod-filter--type .aanbod-filter__knop { font-size: 12.5px; padding: 7px 16px; }
+.aanbod-filter__leeg { text-align: center; color: var(--text-muted); margin: -16px 0 32px; }
 .aanbod-steden { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; margin-top: 40px; }
 .aanbod-steden__link { font-size: 14px; color: var(--green-mid); border-bottom: 1px solid rgba(52,82,46,0.3); padding-bottom: 2px; transition: all var(--transition); }
 .aanbod-steden__link:hover { color: var(--green); border-bottom-color: var(--green); }
@@ -730,6 +734,30 @@ table.compare tr:last-child td, table.compare tr:last-child th { border-bottom: 
   background: rgba(28,46,29,0.55); color: var(--cream); font-family: var(--font-serif); font-size: 30px;
 }
 .pgallery__actie { grid-column: 1 / -1; display: none; }
+/* Label op renders (artist impression) en uitleg onder de galerij. */
+.pgallery__label {
+  position: absolute; top: 14px; left: 14px; z-index: 1;
+  background: rgba(245,241,232,0.92); color: var(--green); font-size: 11.5px; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
+}
+.pgallery__label--klein { top: 8px; left: 8px; font-size: 9.5px; padding: 3px 7px; letter-spacing: 0.04em; }
+.pgallery__noot { grid-column: 1 / -1; font-size: 13px; color: var(--text-muted); margin: 2px 0 0; }
+@media (max-width: 760px) { .pgallery__label--klein { display: none; } }
+
+/* ----- PLATTEGRONDEN ----- */
+.pplannen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.pplannen__item { margin: 0; }
+.pplannen__knop {
+  display: block; width: 100%; aspect-ratio: 4 / 3; padding: 10px; cursor: zoom-in;
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.pplannen__knop:hover { border-color: var(--green-mid); box-shadow: var(--shadow); }
+.pplannen__knop:focus-visible { outline: 2px solid var(--green-mid); outline-offset: 3px; }
+.pplannen__img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pplannen__tekst { font-size: 13.5px; color: var(--text-muted); margin-top: 8px; line-height: 1.45; }
+@media (max-width: 900px) { .pplannen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .pplannen { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   .pgallery { grid-template-columns: 1fr; }
   .pgallery__thumbs { grid-template-columns: repeat(4, 1fr); }
@@ -804,6 +832,16 @@ table.compare tr:last-child td, table.compare tr:last-child th { border-bottom: 
 .project__prijs { font-family: var(--font-serif); font-size: 27px; color: var(--green); line-height: 1.2; }
 .project__prijssub { font-size: 13px; color: var(--text-muted); margin: 4px 0 0; }
 .project__ctatekst { font-size: 14.5px; color: var(--text-muted); margin: 16px 0 20px; line-height: 1.6; }
+.project__beschikbaarheid {
+  display: flex; gap: 9px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; color: var(--text);
+  background: var(--cream); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 14px 0 0;
+}
+.project__beschikbaarheid svg { color: var(--gold, #b08d57); flex-shrink: 0; margin-top: 2px; }
+.project__knoppen { display: flex; flex-direction: column; gap: 10px; }
+/* Lange knopteksten ("Vraag de actuele beschikbaarheid op") mogen afbreken binnen het smalle CTA-blok. */
+.project__knoppen .btn { white-space: normal; text-align: center; line-height: 1.4; padding-inline: 18px; letter-spacing: 0.1em; }
+.project__infolink { display: inline-block; margin-top: 12px; font-size: 14px; color: var(--green-mid); border-bottom: 1px solid rgba(52,82,46,0.3); }
+.project__infolink:hover { color: var(--green); border-bottom-color: var(--green); }
 .project__contact { list-style: none; margin: 20px 0 0; padding: 18px 0 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
 .project__contact li { display: flex; align-items: center; gap: 11px; }
 .project__contact svg { color: var(--green-mid); flex-shrink: 0; }

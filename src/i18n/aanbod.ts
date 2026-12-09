@@ -76,6 +76,9 @@ export interface AanbodUi {
   veegProjecten: string;                // slider-hint
   binnenkort: string;                   // label over foto's van een project dat nog niet in verkoop is
   binnenkortSub: string;
+  artistImpressie: string;              // label bij renders (niet-fotografisch beeld)
+  impressieNoot: string;                // uitleg onder een galerij met renders
+  plattegronden: string;                // kop boven plattegronden/situatie in de lightbox-strook
 
   // Hub
   hub: {
@@ -132,6 +135,8 @@ const nl: AanbodUi = {
   meerAanbod: 'Meer aanbod', bekijkOokProjecten: 'Bekijk ook deze projecten',
   filterAlle: 'Alle projecten', filterAria: 'Filter op stad', veegProjecten: 'Veeg voor meer projecten',
   binnenkort: 'Binnenkort beschikbaar', binnenkortSub: 'Nog niet in verkoop — laat uw interesse vast weten',
+  artistImpressie: 'Artist impression', plattegronden: 'Plattegronden en situatie',
+  impressieNoot: 'Beelden met het label artist impression zijn visualisaties van de ontwikkelaar. Afwerking, inrichting en omgeving kunnen in werkelijkheid afwijken.',
   hub: {
     title: 'Vastgoedaanbod in Marokko | Projecten in Tanger, Tétouan, M’diq & Marrakech | Maghreb Estates',
     description: "Ontdek geselecteerde vastgoedprojecten van Maghreb Estates in Tanger, Tétouan, M’diq, Cabo Negro, Martil, Marrakech, Casablanca en Mohammedia. Bekijk foto's, ligging en projectinformatie en vraag vrijblijvend meer informatie aan.",
@@ -190,6 +195,8 @@ const en: AanbodUi = {
   meerAanbod: 'More properties', bekijkOokProjecten: 'You may also like these projects',
   filterAlle: 'All properties', filterAria: 'Filter by city', veegProjecten: 'Swipe for more projects',
   binnenkort: 'Coming soon', binnenkortSub: 'Not yet on sale — register your interest',
+  artistImpressie: 'Artist impression', plattegronden: 'Floor plans and site plan',
+  impressieNoot: 'Images labelled artist impression are visualisations by the developer. Finishes, furnishing and surroundings may differ in reality.',
   hub: {
     title: 'Property for sale in Morocco | Projects in Tangier, Tétouan, M’diq & Marrakech | Maghreb Estates',
     description: 'Discover selected property projects by Maghreb Estates in Tangier, Tétouan, M’diq, Cabo Negro, Martil, Marrakech, Casablanca and Mohammedia. View photos, location and project information and request more details without obligation.',
@@ -248,6 +255,8 @@ const fr: AanbodUi = {
   meerAanbod: 'Autres biens', bekijkOokProjecten: 'Découvrez aussi ces projets',
   filterAlle: 'Tous les biens', filterAria: 'Filtrer par ville', veegProjecten: 'Faites glisser pour voir plus',
   binnenkort: 'Bientôt disponible', binnenkortSub: 'Pas encore en vente — signalez votre intérêt',
+  artistImpressie: 'Vue d’artiste', plattegronden: 'Plans et plan de masse',
+  impressieNoot: 'Les images marquées vue d’artiste sont des visualisations du promoteur. Les finitions, l’aménagement et l’environnement peuvent différer en réalité.',
   hub: {
     title: 'Immobilier à vendre au Maroc | Projets à Tanger, Tétouan, M’diq & Marrakech | Maghreb Estates',
     description: 'Découvrez une sélection de projets immobiliers de Maghreb Estates à Tanger, Tétouan, M’diq, Cabo Negro, Martil, Marrakech, Casablanca et Mohammedia. Photos, emplacement et informations, et demandez plus de détails sans engagement.',
@@ -306,6 +315,8 @@ const ar: AanbodUi = {
   meerAanbod: 'المزيد من العقارات', bekijkOokProjecten: 'قد تعجبك هذه المشاريع أيضاً',
   filterAlle: 'جميع العقارات', filterAria: 'تصفية حسب المدينة', veegProjecten: 'اسحب لعرض المزيد',
   binnenkort: 'قريباً', binnenkortSub: 'غير متاح للبيع بعد — سجّل اهتمامك مسبقاً',
+  artistImpressie: 'تصور فني', plattegronden: 'المخططات وتصميم الموقع',
+  impressieNoot: 'الصور التي تحمل وسم «تصور فني» تصاميم بصرية من المطوّر، وقد تختلف التشطيبات والتأثيث والمحيط في الواقع.',
   hub: {
     title: 'عقارات للبيع في المغرب | مشاريع في شمال المغرب ومراكش والدار البيضاء | Maghreb Estates',
     description: 'اكتشف مشاريع عقارية مختارة من Maghreb Estates في طنجة وتطوان والمضيق وكابو نيغرو ومرتيل ومراكش والدار البيضاء والمحمدية. صور، موقع ومعلومات المشروع، واطلب مزيداً من التفاصيل دون التزام.',

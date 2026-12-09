@@ -4,7 +4,7 @@
 // altijd uit projecten.ts en worden niet gedupliceerd.
 
 import type { Taal } from '../i18n/config';
-import type { Project, Kenmerk } from './projecten';
+import { projecten, type Project, type Kenmerk } from './projecten';
 import { steden, type Stad } from './steden';
 import { aaferVertaling } from './projectenVertalingAafer';
 import { allaliVertaling } from './projectenVertalingAllali';
@@ -213,6 +213,37 @@ export function projectContent(p: Project, taal: Taal) {
     ligging: v.ligging, prijsVanafTekst: v.prijsVanafTekst, prijsPerM2Tekst: v.prijsPerM2Tekst,
   };
 }
+
+// ── Alleen vertaalde projecten op /{lang}/properties/ ──────────────────────
+// Nieuwe projecten kunnen eerst alleen in het Nederlands online gaan. Zonder
+// EN/FR/AR-tekst krijgen ze geen vertaalde pagina (en dus ook geen hreflang),
+// zodat er nooit een halve of lege vertaling verschijnt.
+
+/** Heeft dit project EN/FR/AR-teksten? */
+export const heeftVertaling = (p: Project) => p.slug in projectVertaling;
+
+/** Projecten met vertaling, in dezelfde volgorde als projecten.ts. */
+export const vertaaldeProjecten = projecten.filter(heeftVertaling);
+
+/** Steden met minstens één vertaald project. */
+export const vertaaldeStedenMetAanbod = (() => {
+  const gezien = new Map<string, { stad: string; stadNaam: string; regio: string; aantal: number }>();
+  for (const p of vertaaldeProjecten) {
+    const bestaand = gezien.get(p.stad);
+    if (bestaand) bestaand.aantal += 1;
+    else gezien.set(p.stad, { stad: p.stad, stadNaam: p.stadNaam, regio: p.regio, aantal: 1 });
+  }
+  return [...gezien.values()];
+})();
+
+export const vertaaldeProjectenVoorStad = (stad: string) => vertaaldeProjecten.filter((p) => p.stad === stad);
+
+/** Gerelateerde vertaalde projecten: eerst dezelfde stad, aangevuld met andere steden. */
+export const vertaaldeGerelateerdeProjecten = (huidige: Project, max = 2) => {
+  const zelfdeStad = vertaaldeProjecten.filter((p) => p.stad === huidige.stad && p.slug !== huidige.slug);
+  const andere = vertaaldeProjecten.filter((p) => p.stad !== huidige.stad);
+  return [...zelfdeStad, ...andere].slice(0, max);
+};
 
 // ── Stadsteksten (alleen de steden mét aanbod) ─────────────────────────────
 interface StadVertaling { invalshoek: string; intro: string; verhuur: string }
