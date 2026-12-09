@@ -278,6 +278,28 @@ const typeNaarFilter: Record<string, string> = {
 export const typeCategorieen = (p: Project) =>
   [...new Set(p.types.map((t) => typeNaarFilter[t]).filter(Boolean))];
 
+/**
+ * Opleverstatus voor de projectkaart, afgeleid uit de (Nederlandse) kenmerken,
+ * zodat er geen tweede bron is die kan afwijken van de detailpagina:
+ * - kenmerk "Status" met "opgeleverd" of "direct leverbaar" → 'opgeleverd'
+ * - kenmerk "Oplevering" (geplande datum)                      → 'gepland'
+ * - kenmerk "Status" met "in aanbouw"                          → 'inAanbouw'
+ * - anders                                                     → 'onbekend'
+ * Geen regel (null) bij kavels, hotelvastgoed in exploitatie en projecten die
+ * nog niet in verkoop zijn (die tonen al "Binnenkort beschikbaar").
+ */
+export type OpleverSoort = 'opgeleverd' | 'gepland' | 'inAanbouw' | 'onbekend';
+export function opleverSoort(p: Project): OpleverSoort | null {
+  if (p.binnenkort) return null;
+  const cats = typeCategorieen(p);
+  if (cats.length === 0 || cats.every((c) => c === 'bouwgrond' || c === 'hotel')) return null;
+  const status = p.kenmerken.find((k) => k.label === 'Status')?.waarde.toLowerCase() ?? '';
+  if (status.includes('opgeleverd') || status.includes('direct leverbaar')) return 'opgeleverd';
+  if (p.kenmerken.some((k) => k.label === 'Oplevering')) return 'gepland';
+  if (status.includes('in aanbouw')) return 'inAanbouw';
+  return 'onbekend';
+}
+
 /** Projecten van één stad. */
 export const projectenVoorStad = (stad: string) => projecten.filter((p) => p.stad === stad);
 

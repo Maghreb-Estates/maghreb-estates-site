@@ -81,6 +81,13 @@ export interface AanbodUi {
   plattegronden: string;                // kop boven plattegronden/situatie in de lightbox-strook
   /** Typelabel linksboven op de projectkaart, per filtercategorie (zie typeCategorieen). */
   typeLabels: Record<string, string>;
+  /** Label van het opleverkenmerk in deze taal (om de geplande datum uit de kenmerken te halen). */
+  opleverKenmerk: string;
+  /** Opleverregel op de projectkaart. */
+  opgeleverd: string;
+  opleveringGepland: (datum: string) => string;
+  inAanbouw: string;
+  opleveringOpAanvraag: string;
 
   // Hub
   hub: {
@@ -139,6 +146,8 @@ const nl: AanbodUi = {
   binnenkort: 'Binnenkort beschikbaar', binnenkortSub: 'Nog niet in verkoop — laat uw interesse vast weten',
   artistImpressie: 'Artist impression', plattegronden: 'Plattegronden en situatie',
   typeLabels: { appartementen: 'Appartement', villas: 'Villa', bouwgrond: 'Bouwgrond', handelsruimten: 'Handelsruimte', hotel: 'Hotelvastgoed' },
+  opleverKenmerk: 'Oplevering', opgeleverd: 'Opgeleverd, direct beschikbaar', opleveringGepland: (d) => `Oplevering: ${d}`,
+  inAanbouw: 'In aanbouw, oplevering op aanvraag', opleveringOpAanvraag: 'Oplevering op aanvraag',
   impressieNoot: 'Beelden met het label artist impression zijn visualisaties van de ontwikkelaar. Afwerking, inrichting en omgeving kunnen in werkelijkheid afwijken.',
   hub: {
     title: 'Vastgoedaanbod in Marokko | Projecten in Tanger, Tétouan, M’diq & Marrakech | Maghreb Estates',
@@ -200,6 +209,8 @@ const en: AanbodUi = {
   binnenkort: 'Coming soon', binnenkortSub: 'Not yet on sale — register your interest',
   artistImpressie: 'Artist impression', plattegronden: 'Floor plans and site plan',
   typeLabels: { appartementen: 'Apartment', villas: 'Villa', bouwgrond: 'Land', handelsruimten: 'Commercial', hotel: 'Hotel property' },
+  opleverKenmerk: 'Completion', opgeleverd: 'Completed, available now', opleveringGepland: (d) => `Completion: ${d}`,
+  inAanbouw: 'Under construction, completion date on request', opleveringOpAanvraag: 'Completion date on request',
   impressieNoot: 'Images labelled artist impression are visualisations by the developer. Finishes, furnishing and surroundings may differ in reality.',
   hub: {
     title: 'Property for sale in Morocco | Projects in Tangier, Tétouan, M’diq & Marrakech | Maghreb Estates',
@@ -261,6 +272,8 @@ const fr: AanbodUi = {
   binnenkort: 'Bientôt disponible', binnenkortSub: 'Pas encore en vente — signalez votre intérêt',
   artistImpressie: 'Vue d’artiste', plattegronden: 'Plans et plan de masse',
   typeLabels: { appartementen: 'Appartement', villas: 'Villa', bouwgrond: 'Terrain', handelsruimten: 'Local commercial', hotel: 'Hôtellerie' },
+  opleverKenmerk: 'Livraison', opgeleverd: 'Livré, disponible immédiatement', opleveringGepland: (d) => `Livraison : ${d}`,
+  inAanbouw: 'En construction, date de livraison sur demande', opleveringOpAanvraag: 'Date de livraison sur demande',
   impressieNoot: 'Les images marquées vue d’artiste sont des visualisations du promoteur. Les finitions, l’aménagement et l’environnement peuvent différer en réalité.',
   hub: {
     title: 'Immobilier à vendre au Maroc | Projets à Tanger, Tétouan, M’diq & Marrakech | Maghreb Estates',
@@ -322,6 +335,8 @@ const ar: AanbodUi = {
   binnenkort: 'قريباً', binnenkortSub: 'غير متاح للبيع بعد — سجّل اهتمامك مسبقاً',
   artistImpressie: 'تصور فني', plattegronden: 'المخططات وتصميم الموقع',
   typeLabels: { appartementen: 'شقة', villas: 'فيلا', bouwgrond: 'أرض', handelsruimten: 'محل تجاري', hotel: 'عقار فندقي' },
+  opleverKenmerk: 'التسليم', opgeleverd: 'مُسلَّم، متاح فوراً', opleveringGepland: (d) => `التسليم: ${d}`,
+  inAanbouw: 'قيد الإنشاء، موعد التسليم عند الطلب', opleveringOpAanvraag: 'موعد التسليم عند الطلب',
   impressieNoot: 'الصور التي تحمل وسم «تصور فني» تصاميم بصرية من المطوّر، وقد تختلف التشطيبات والتأثيث والمحيط في الواقع.',
   hub: {
     title: 'عقارات للبيع في المغرب | مشاريع في شمال المغرب ومراكش والدار البيضاء | Maghreb Estates',
