@@ -271,6 +271,8 @@ const typeNaarFilter: Record<string, string> = {
   "Villa's": 'villas',
   Bouwgrond: 'bouwgrond', Bouwkavels: 'bouwgrond', Villakavels: 'bouwgrond',
   Handelsruimten: 'handelsruimten',
+  // Alleen voor het kaartlabel; er is (nog) geen filterknop voor hotelvastgoed.
+  Hotelvastgoed: 'hotel',
 };
 /** Filtercategorieën van een project (bv. ['appartementen', 'handelsruimten']). */
 export const typeCategorieen = (p: Project) =>

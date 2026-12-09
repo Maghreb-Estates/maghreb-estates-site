@@ -79,6 +79,8 @@ export interface AanbodUi {
   artistImpressie: string;              // label bij renders (niet-fotografisch beeld)
   impressieNoot: string;                // uitleg onder een galerij met renders
   plattegronden: string;                // kop boven plattegronden/situatie in de lightbox-strook
+  /** Typelabel linksboven op de projectkaart, per filtercategorie (zie typeCategorieen). */
+  typeLabels: Record<string, string>;
 
   // Hub
   hub: {
@@ -136,6 +138,7 @@ const nl: AanbodUi = {
   filterAlle: 'Alle projecten', filterAria: 'Filter op stad', veegProjecten: 'Veeg voor meer projecten',
   binnenkort: 'Binnenkort beschikbaar', binnenkortSub: 'Nog niet in verkoop — laat uw interesse vast weten',
   artistImpressie: 'Artist impression', plattegronden: 'Plattegronden en situatie',
+  typeLabels: { appartementen: 'Appartement', villas: 'Villa', bouwgrond: 'Bouwgrond', handelsruimten: 'Handelsruimte', hotel: 'Hotelvastgoed' },
   impressieNoot: 'Beelden met het label artist impression zijn visualisaties van de ontwikkelaar. Afwerking, inrichting en omgeving kunnen in werkelijkheid afwijken.',
   hub: {
     title: 'Vastgoedaanbod in Marokko | Projecten in Tanger, Tétouan, M’diq & Marrakech | Maghreb Estates',
@@ -196,6 +199,7 @@ const en: AanbodUi = {
   filterAlle: 'All properties', filterAria: 'Filter by city', veegProjecten: 'Swipe for more projects',
   binnenkort: 'Coming soon', binnenkortSub: 'Not yet on sale — register your interest',
   artistImpressie: 'Artist impression', plattegronden: 'Floor plans and site plan',
+  typeLabels: { appartementen: 'Apartment', villas: 'Villa', bouwgrond: 'Land', handelsruimten: 'Commercial', hotel: 'Hotel property' },
   impressieNoot: 'Images labelled artist impression are visualisations by the developer. Finishes, furnishing and surroundings may differ in reality.',
   hub: {
     title: 'Property for sale in Morocco | Projects in Tangier, Tétouan, M’diq & Marrakech | Maghreb Estates',
@@ -256,6 +260,7 @@ const fr: AanbodUi = {
   filterAlle: 'Tous les biens', filterAria: 'Filtrer par ville', veegProjecten: 'Faites glisser pour voir plus',
   binnenkort: 'Bientôt disponible', binnenkortSub: 'Pas encore en vente — signalez votre intérêt',
   artistImpressie: 'Vue d’artiste', plattegronden: 'Plans et plan de masse',
+  typeLabels: { appartementen: 'Appartement', villas: 'Villa', bouwgrond: 'Terrain', handelsruimten: 'Local commercial', hotel: 'Hôtellerie' },
   impressieNoot: 'Les images marquées vue d’artiste sont des visualisations du promoteur. Les finitions, l’aménagement et l’environnement peuvent différer en réalité.',
   hub: {
     title: 'Immobilier à vendre au Maroc | Projets à Tanger, Tétouan, M’diq & Marrakech | Maghreb Estates',
@@ -316,6 +321,7 @@ const ar: AanbodUi = {
   filterAlle: 'جميع العقارات', filterAria: 'تصفية حسب المدينة', veegProjecten: 'اسحب لعرض المزيد',
   binnenkort: 'قريباً', binnenkortSub: 'غير متاح للبيع بعد — سجّل اهتمامك مسبقاً',
   artistImpressie: 'تصور فني', plattegronden: 'المخططات وتصميم الموقع',
+  typeLabels: { appartementen: 'شقة', villas: 'فيلا', bouwgrond: 'أرض', handelsruimten: 'محل تجاري', hotel: 'عقار فندقي' },
   impressieNoot: 'الصور التي تحمل وسم «تصور فني» تصاميم بصرية من المطوّر، وقد تختلف التشطيبات والتأثيث والمحيط في الواقع.',
   hub: {
     title: 'عقارات للبيع في المغرب | مشاريع في شمال المغرب ومراكش والدار البيضاء | Maghreb Estates',
