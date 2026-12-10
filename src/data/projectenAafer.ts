@@ -11,6 +11,8 @@
 // opgenomen. Woningtypen die bij de bron als "épuisé" (uitverkocht) staan, zijn
 // weggelaten. Teksten zijn eigen herschrijvingen, geen vertaling van de bron.
 // Beelden zijn renders/foto's van Aafer (met hun watermerk), lokaal gehost.
+// Uitzondering (12-2026): een paar beelden zonder watermerk komen van
+// immoworld.ma (ook Aafer-partner); zie WATERMERK-LIJST.md voor welke.
 // De naam van de partner wordt bewust niet publiek getoond (geen developer-veld).
 // ============================================================================
 
@@ -33,6 +35,7 @@ export const aaferProjecten: Project[] = [
   (() => {
     const g = [
       foto('oceana/oceana-tanger-zwembad-residentie.jpg', 'Zwembad en appartementsgebouwen van Résidence Oceana in Achakar, Tanger'),
+      foto('oceana/oceana-tanger-gebouwen-balkons.jpg', 'Appartementsgebouwen van Résidence Oceana met beplante balkons'),
       foto('oceana/oceana-tanger-zwembad-tuin.jpg', 'Zwembad met ligbedden en tropische beplanting in Résidence Oceana'),
       foto('oceana/oceana-tanger-luchtfoto-blokken.jpg', 'Luchtbeeld van de laagbouwblokken van Résidence Oceana tussen het groen'),
       foto('oceana/oceana-tanger-luchtfoto-groen.jpg', 'Overzicht van Résidence Oceana in de groene omgeving van Achakar'),
@@ -144,6 +147,7 @@ export const aaferProjecten: Project[] = [
   // ── RÉSIDENCE ALPINIA — Tanger, Avenue d'Espagne ──────────────────────────
   (() => {
     const g = [
+      foto('alpinia/alpinia-tanger-toren-dag.jpg', 'Woontoren Résidence Alpinia aan de Avenue d’Espagne in Tanger'),
       foto('alpinia/alpinia-tanger-toren-avond.jpg', 'Woontoren Résidence Alpinia aan de Avenue d’Espagne in Tanger bij avond'),
       foto('alpinia/alpinia-tanger-toren-gevel.jpg', 'Gevel van Résidence Alpinia met verlichte balkons'),
       foto('alpinia/alpinia-tanger-woonkamer.jpg', 'Woonkamer van het modelappartement in Résidence Alpinia'),
