@@ -182,6 +182,16 @@
     .chips .chip b { font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
     .chips.walk .chip { font-size: 12.5px; } .chips.walk .chip .mono { color: var(--accent); }
     .chips.walk .chip.car .mono { color: var(--muted); }
+    .bedc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+    .bedc { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; transition: border-color .2s, box-shadow .2s; }
+    .bedc:hover { border-color: #b9c8b3; }
+    .bedc[aria-pressed="true"] { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); background: #f7fbf5; }
+    .bedc .bt { display: flex; justify-content: space-between; align-items: baseline; font: 500 15px var(--sans); }
+    .bedc .bt span { font-size: 12px; font-weight: 400; color: var(--muted); }
+    .bedc .bv { font: 500 26px/1.1 var(--mono); color: var(--ok); } .bedc .bv small { font-size: 12px; color: var(--muted); }
+    .bedc .bs { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 18px; }
+    .bedc .bs span { display: flex; flex-direction: column; } .bedc .bs i { font-style: normal; font-size: 11px; color: var(--muted); } .bedc .bs b { font-weight: 500; font-size: 14px; }
+    .bedc .bf { font-size: 12px; color: var(--muted); }
     .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
     .kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
     .kpi .lbl, .calc .lbl, .cost .lbl { font-size: 12px; color: var(--muted); }

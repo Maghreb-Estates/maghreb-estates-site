@@ -43,7 +43,14 @@
       ${cell('Occupancy', a.occ, b.occ, sg(Math.round(a.occ - b.occ)) + ' pts', (v) => v.toFixed(0) + '%')}
       ${cell('Income', a.rev, b.rev, sg(Math.round((a.rev / b.rev - 1) * 100)) + '%', k)}</div>`;
   };
-  const headline = (p) => { const cs = (p.comps || []).filter((c) => c.beds === unitFor(p).beds); const t = cs.filter(isTop); return cs.length ? { all: stats(cs), top: t.length ? stats(t) : null, cs } : null; };
+  const bedsOf = (p) => [...new Set((p.comps || []).map((c) => c.beds))].sort((a, b) => a - b);
+  const compsB = (p, beds) => compsOf(p).filter((c) => c.beds === beds);
+  const unitsB = (p, beds) => p.units.map((u, i) => ({ u, i })).filter((x) => x.u.beds === beds);
+  const sumB = (p, beds) => { const cs = compsB(p, beds), t = cs.filter(isTop); return cs.length ? { all: stats(cs), top: t.length ? stats(t) : null, cs } : null; };
+  const headline = (p) => sumB(p, unitFor(p).beds);
+  const bedName = (n) => (n === 1 ? '1 bedroom' : n + ' bedrooms');
+  // income per booked night above the nightly rate (cleaning fees, extras), taken from the listings themselves
+  const extras = (cs) => med(cs.filter((c) => !c.adrApprox && c.adr && c.occ).map((c) => c.revenue / (c.adr * c.occ / 100 * 365)));
 
   // ---------- charts ----------
   const charts = {};
@@ -129,30 +136,42 @@
   }
 
   const state = {};
-  function renderProject(p) {
-    const el = $(`[data-panel="${p.key}"]`), h = headline(p), u = unitFor(p), cs = compsOf(p);
-    const st = (state[p.key] = { filter: 'all', sort: 'revenue', metric: 'occ', unit: p.units.indexOf(u), adr: 0, occ: 0 });
-    const b = h ? (h.top || h.all) : null;
-    // income per booked night above the nightly rate (cleaning fees, extras), taken from the listings themselves
-    st.f = med(cs.filter((c) => !c.adrApprox && c.adr && c.occ).map((c) => c.revenue / (c.adr * c.occ / 100 * 365))) || 1;
+  function setBeds(p, beds) {
+    const st = state[p.key], us = unitsB(p, beds), h = sumB(p, beds), b = h ? (h.top || h.all) : null;
+    Object.assign(st, { beds, filter: 'all', unit: us.length ? us[0].i : -1, f: extras(compsB(p, beds)) || extras(compsOf(p)) || 1 });
     if (b) { st.adr = Math.round(b.adr / 10) * 10; st.occ = Math.round(b.occ); }
+  }
+  function renderProject(p) {
+    if (!state[p.key]) { state[p.key] = { sort: 'revenue', metric: 'occ', adr: 0, occ: 0 }; setBeds(p, unitFor(p).beds); }
+    const el = $(`[data-panel="${p.key}"]`), st = state[p.key], beds = st.beds, h = sumB(p, beds), cs = h ? h.cs : [], us = unitsB(p, beds);
+    const u = st.unit >= 0 ? p.units[st.unit] : null, b = h ? (h.top || h.all) : null, types = bedsOf(p);
+    ['bar_', 'sc_', 'mo_'].forEach((pre) => { const c = charts[pre + p.key]; if (c) { c.dispose(); delete charts[pre + p.key]; } });
+    // one card per bedroom count: the side-by-side summary and the switch for everything below
+    const bedCards = types.length > 1 ? `<div class="bedc-row" data-beds>${types.map((n) => {
+      const hh = sumB(p, n), bb = hh.top || hh.all, uu = unitsB(p, n), from = uu.length ? Math.min(...uu.map((x) => price(x.u))) : null;
+      return `<button class="bedc" data-b="${n}" aria-pressed="${n === beds}"><div class="bt">${bedName(n)}<span>${hh.cs.length} listing${hh.cs.length > 1 ? 's' : ''}</span></div>
+        <div class="bv mono">${k(bb.rev)}<small> / yr</small></div>
+        <div class="bs"><span><i>Occ.</i><b class="mono">${Math.round(bb.occ)}%</b></span><span><i>Rate</i><b class="mono">${fmt(bb.adr)}</b></span><span><i>Yield</i><b class="mono acc">${from ? pct(bb.rev / from) : '—'}</b></span></div>
+        <div class="bf">${from ? `from ${k(from)} MAD` : `no ${n}-bed in this selection`}</div></button>`; }).join('')}</div>` : '';
+    const pfrom = us.length ? Math.min(...us.map((x) => price(x.u))) : null;
     el.innerHTML = `
       <div class="phead"><img src="${p.photo}" alt="${esc(p.name)}" />
         <div><div class="tag">${esc(p.position)}</div><h2>${esc(p.name)}</h2>
           <div class="chips facts">${p.facts.map(([l, v]) => `<span class="chip plain"><b>${esc(l)}</b> ${esc(v)}</span>`).join('')}</div>
           <div class="chips walk">${p.walk.map(([l, m]) => `<span class="chip plain">${esc(l)} <span class="mono">${m}′</span></span>`).join('')}${p.car.map(([l, m]) => `<span class="chip plain car">${esc(l)} <span class="mono">${m}′ car</span></span>`).join('')}</div></div></div>
+      ${bedCards}
       <div class="kpis">
-        ${kpi('Price from', k(Math.min(...p.units.map(price))) + '<small>MAD</small>', esc(p.units.length + ' apartment' + (p.units.length > 1 ? 's' : '')))}
-        ${kpi('Per m²', fmt(med(p.units.map((x) => x.ppm))) + '<small>MAD</small>', p.units.some((x) => x.areaNote) ? 'terrace at 50%' : '')}
+        ${kpi('Price from', pfrom ? k(pfrom) + '<small>MAD</small>' : '—', pfrom ? esc(us.length + ' apartment' + (us.length > 1 ? 's' : '')) : `no ${beds}-bed in this selection`)}
+        ${kpi('Per m²', us.length ? fmt(med(us.map((x) => x.u.ppm))) + '<small>MAD</small>' : '—', us.some((x) => x.u.areaNote) ? 'terrace at 50%' : '')}
         ${kpi('Income / yr', b ? fmt(b.rev) + '<small>MAD</small>' : '—', b ? (h.top ? `well-managed · all: ${k(h.all.rev)}` : 'median') : 'listings soon', 'ok')}
-        ${kpi('Gross yield', b ? pct(b.rev / price(u)) : '—', b ? (h.top ? `all listings: ${pct(h.all.rev / price(u))}` : '') : '', 'acc')}
+        ${kpi('Gross yield', b && pfrom ? pct(b.rev / pfrom) : '—', b && pfrom && h.top ? `all listings: ${pct(h.all.rev / pfrom)}` : '', 'acc')}
         ${kpi('Occupancy', b ? Math.round(b.occ) + '%' : '—', b ? (h.top ? `all: ${Math.round(h.all.occ)}%` : '') : '')}
         ${kpi('Listings', String(cs.length), h && h.top ? `${h.top.n} well-managed (${TOP}%+)` : '')}
       </div>
       ${cs.length ? `
       <div class="grid2">
         <div class="panel calc"><h3>Return calculator</h3>
-          ${p.units.length > 1 ? `<div class="seg" data-units>${p.units.map((x, i) => `<button data-u="${i}" aria-pressed="${i === st.unit}">${esc(x.label.split(' + ')[0])}</button>`).join('')}</div>` : `<div class="unitlbl">${esc(u.label)} · ${fmt(price(u))} MAD</div>`}
+          ${us.length > 1 ? `<div class="seg" data-units>${us.map((x) => `<button data-u="${x.i}" aria-pressed="${x.i === st.unit}">${esc(x.u.label.split(' + ')[0] + (us.some((y) => y !== x && y.u.label === x.u.label) && x.u.floor ? ' · ' + x.u.floor : ''))}</button>`).join('')}</div>` : `<div class="unitlbl">${u ? `${esc(u.label)} · ${fmt(price(u))} MAD` : `No ${beds}-bed apartment in this selection: income only`}</div>`}
           <div class="presets">${[['top', 'Well-managed'], ['best', 'Best listing']].filter(([kk]) => kk !== 'top' || h.top).map(([kk, l]) => `<button class="btn small" data-preset="${kk}">${l}</button>`).join('')}</div>
           <label class="slider"><span>Nightly rate</span><input type="range" min="300" max="2000" step="1" data-k="adr" value="${st.adr}" /><b class="mono" data-out="adr"></b></label>
           <label class="slider"><span>Occupancy</span><input type="range" min="10" max="95" step="1" data-k="occ" value="${st.occ}" /><b class="mono" data-out="occ"></b></label>
@@ -160,46 +179,49 @@
           <div class="scale" data-scale></div>
           <div class="calcnote">Income = rate × occupancy × 365 × <span class="mono" data-out="f"></span> <span title="Cleaning fees and extras, from these listings">ⓘ</span></div>
         </div>
-        <div class="panel"><div class="ph"><h3>Income per listing</h3>
+        <div class="panel"><div class="ph"><h3>Income per listing${types.length > 1 ? ` <span class="hint">${beds} bed</span>` : ''}</h3>
           <div class="ctrl"><div class="seg" data-filter><button data-f="all" aria-pressed="true">All</button>${h.top ? `<button data-f="top" aria-pressed="false">${TOP}%+</button>` : ''}${cs.some((c) => c.sea) ? '<button data-f="sea" aria-pressed="false">Sea view</button>' : ''}</div>
-          <div class="seg" data-sort><button data-s="revenue" aria-pressed="true">Income</button><button data-s="occ" aria-pressed="false">Occ.</button><button data-s="adr" aria-pressed="false">Rate</button></div></div></div>
+          <div class="seg" data-sort>${[['revenue', 'Income'], ['occ', 'Occ.'], ['adr', 'Rate']].map(([kk, l]) => `<button data-s="${kk}" aria-pressed="${st.sort === kk}">${l}</button>`).join('')}</div></div></div>
           <div class="chart" id="bar_${p.key}" style="height:${Math.max(220, cs.length * 56 + 40)}px"></div>${viewCmp(cs)}</div>
       </div>
       <div class="grid2">
         <div class="panel"><h3>Nightly rate × occupancy <span class="hint">bubble = income</span></h3><div class="chart" id="sc_${p.key}" style="height:320px"></div></div>
         <div class="panel"><div class="ph"><h3>By month <span class="hint">approx.</span></h3>
-          <div class="seg" data-metric><button data-m="occ" aria-pressed="true">Occupancy</button><button data-m="rev" aria-pressed="false">Income</button><button data-m="adr" aria-pressed="false">Rate</button></div></div>
+          <div class="seg" data-metric>${[['occ', 'Occupancy'], ['rev', 'Income'], ['adr', 'Rate']].map(([kk, l]) => `<button data-m="${kk}" aria-pressed="${st.metric === kk}">${l}</button>`).join('')}</div></div>
           <div class="chart" id="mo_${p.key}" style="height:320px"></div></div>
       </div>
       <div class="panel"><h3>Listings</h3><div class="rows" data-rows></div></div>` : `<div class="empty">Comparable listings for ${esc(p.name)} are being added.</div>`}
       <div class="panel"><h3>Floor plans</h3><div class="plans">${p.plans.map((pl) => `<figure data-full="${pl.img}"><img src="${pl.img}" alt="${esc(pl.label)}" loading="lazy" /><figcaption>${esc(pl.label)}</figcaption></figure>`).join('')}</div></div>`;
+    el.querySelector('[data-beds]')?.addEventListener('click', (e) => { const bt = e.target.closest('button[data-b]'); if (!bt || +bt.dataset.b === st.beds) return; setBeds(p, +bt.dataset.b); renderProject(p); drawProject(p); });
     if (!cs.length) return;
     // controls
     const seg = (sel, attr, key) => el.querySelector(sel)?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st[key] = bt.dataset[attr]; $$(`${sel} button`, el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
     seg('[data-filter]', 'f', 'filter'); seg('[data-sort]', 's', 'sort'); seg('[data-metric]', 'm', 'metric');
     el.querySelector('[data-units]')?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st.unit = +bt.dataset.u; $$('[data-units] button', el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
     el.querySelector('.presets').addEventListener('click', (e) => {
-      const bt = e.target.closest('[data-preset]'); if (!bt) return; const all = (p.comps || []);
-      const pick = bt.dataset.preset === 'top' ? stats(all.filter(isTop)) : (() => { const c = all.slice().sort((a, b2) => b2.revenue - a.revenue)[0]; return { adr: c.adr, occ: c.occ }; })();
+      const bt = e.target.closest('[data-preset]'); if (!bt) return;
+      const pick = bt.dataset.preset === 'top' ? stats(cs.filter(isTop)) : (() => { const c = cs.slice().sort((a, b2) => b2.revenue - a.revenue)[0]; return { adr: c.adr, occ: c.occ }; })();
       st.adr = Math.round(pick.adr); st.occ = Math.round(pick.occ); $('[data-k="adr"]', el).value = st.adr; $('[data-k="occ"]', el).value = st.occ; drawProject(p);
     });
     $$('input[type=range]', el).forEach((r) => r.addEventListener('input', () => { st[r.dataset.k] = +r.value; drawProject(p, true); }));
   }
 
   function drawProject(p, calcOnly) {
-    const el = $(`[data-panel="${p.key}"]`), st = state[p.key], all = compsOf(p);
+    const el = $(`[data-panel="${p.key}"]`), st = state[p.key], all = compsB(p, st.beds);
     if (!all.length) return;
-    const u = p.units[st.unit], pr = price(u);
+    const u = st.unit >= 0 ? p.units[st.unit] : null, pr = u ? price(u) : null;
     const inc = st.adr * (st.occ / 100) * 365 * st.f;
     $('[data-out="adr"]', el).textContent = fmt(st.adr) + ' MAD'; $('[data-out="occ"]', el).textContent = st.occ + '%';
-    $('[data-out="inc"]', el).textContent = fmt(inc) + ' MAD'; $('[data-out="f"]', el).textContent = st.f.toFixed(2); $('[data-out="yld"]', el).textContent = pct(inc / pr);
+    $('[data-out="inc"]', el).textContent = fmt(inc) + ' MAD'; $('[data-out="f"]', el).textContent = st.f.toFixed(2); $('[data-out="yld"]', el).textContent = pr ? pct(inc / pr) : '—';
     // yield scale: each listing's income on this apartment vs the scenario
-    const ys = all.filter((c) => c.beds === u.beds).map((c) => ({ s: c.short || c.title, y: c.revenue / pr, top: isTop(c) }));
-    const maxY = Math.max(0.16, ...ys.map((x) => x.y), inc / pr) * 1.05;
-    $('[data-scale]', el).innerHTML = `<div class="track">${ys.map((x) => `<span class="pin ${x.top ? 'top' : ''}" style="left:${x.y / maxY * 100}%" title="${esc(x.s)}: ${pct(x.y)}"></span>`).join('')}<span class="pin me" style="left:${inc / pr / maxY * 100}%"></span></div>
+    if (pr) {
+      const ys = all.map((c) => ({ s: c.short || c.title, y: c.revenue / pr, top: isTop(c) }));
+      const maxY = Math.max(0.16, ...ys.map((x) => x.y), inc / pr) * 1.05;
+      $('[data-scale]', el).innerHTML = `<div class="track">${ys.map((x) => `<span class="pin ${x.top ? 'top' : ''}" style="left:${x.y / maxY * 100}%" title="${esc(x.s)}: ${pct(x.y)}"></span>`).join('')}<span class="pin me" style="left:${inc / pr / maxY * 100}%"></span></div>
       <div class="scalelbl"><span>0%</span><span>● listings · <b style="color:${C.accent}">◆</b> you</span><span>${pct(maxY, 0)}</span></div>`;
+    } else $('[data-scale]', el).innerHTML = '';
     const sc = charts['sc_' + p.key];
-    if (calcOnly && sc) { sc.setOption({ series: [{}, { data: [[st.adr, st.occ, inc]] }] }); const bc = charts['bar_' + p.key]; if (bc) bc.setOption({ series: [{ markLine: markLine(inc) }] }); return; }
+    if (calcOnly && sc) { sc.setOption({ series: [{}, { data: [[st.adr, st.occ, inc]] }] }); const bc = charts['bar_' + p.key]; if (bc && st.sort === 'revenue') bc.setOption({ series: [{ markLine: markLine(inc) }] }); return; }
     // bar chart
     let cs = all.filter((c) => st.filter === 'all' || (st.filter === 'top' ? isTop(c) : !!c.sea)).sort((a, b) => b[st.sort] - a[st.sort]);
     const val = (c) => (st.sort === 'revenue' ? c.revenue : st.sort === 'occ' ? c.occ : c.adr);
@@ -234,8 +256,8 @@
       <div class="ms"><div class="m"><span>Income</span><b class="mono ok">${k(c.revenue)}</b><i style="width:${c.revenue / mx.rev * 100}%" class="okb"></i></div>
       <div class="m"><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b><i style="width:${c.occ}%"></i></div>
       <div class="m"><span>Rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b><i style="width:${c.adr / mx.adr * 100}%" class="gb"></i></div>
-      <div class="m y"><span>Yield</span><b class="mono acc">${pct(c.revenue / pr)}</b></div></div>
-      <a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">Airbnb ↗</a></div>`).join('');
+      <div class="m y"><span>Yield</span><b class="mono acc">${pr ? pct(c.revenue / pr) : '—'}</b></div></div>
+      ${c.url ? `<a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">Airbnb ↗</a>` : '<span></span>'}</div>`).join('');
   }
   const markLine = (inc) => ({ symbol: 'none', silent: true, lineStyle: { color: C.accent, type: 'dashed', width: 1.5 }, label: { formatter: 'you: ' + k(inc), color: C.accent, fontFamily: 'DM Mono', fontSize: 11 }, data: [{ xAxis: inc }] });
 
