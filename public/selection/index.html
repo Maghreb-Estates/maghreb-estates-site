@@ -193,6 +193,10 @@
     .bedc .bs span { display: flex; flex-direction: column; } .bedc .bs i { font-style: normal; font-size: 11px; color: var(--muted); } .bedc .bs b { font-weight: 500; font-size: 14px; }
     .bedc .bf { font-size: 12px; color: var(--muted); }
     .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+    .tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+    .tier { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center; }
+    .tier .tl { font: 500 14px var(--sans); display: flex; flex-direction: column; } .tier .tl em { font: 400 11.5px var(--sans); color: var(--muted); font-style: normal; }
+    .tier .tv { display: flex; flex-direction: column; } .tier .tv b { font-size: 17px; font-weight: 500; } .tier .tv i { font-style: normal; font-size: 11px; color: var(--muted); }
     .kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
     .kpi .lbl, .calc .lbl, .cost .lbl { font-size: 12px; color: var(--muted); }
     .kpi .val { font: 500 24px/1.2 var(--mono); margin: 4px 0 2px; }
@@ -270,7 +274,7 @@
     .cost ol { margin-top: 6px; }
     @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .row img { width: 90px; } .row { grid-template-columns: 90px minmax(0, 1.6fr) minmax(0, 3fr) auto; } }
     @media (max-width: 760px) {
-      .phead { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .phead { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tier { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tier .tl { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; gap: 8px; }
       .row { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; } .row img { width: 72px; height: 56px; }
       .vcmp { grid-template-columns: 1fr !important; } .vcmp .vg { display: grid; grid-template-columns: 1fr auto; align-items: center; } .vcmp .vt { grid-column: 1 / -1; } .vcmp .vs { grid-column: 1 / -1; }
       #listing { padding: 0; align-items: stretch; } #listing .lcard { grid-template-columns: 1fr; border-radius: 0; max-height: 100vh; align-content: start; }
