@@ -69,6 +69,20 @@
     const rows = bedsOf(p).map((n) => { const r = avgRev(compsB(p, n)), from = Math.min(...unitsB(p, n).map((x) => price(x.u))); return r ? { n, rev: r, y: r / from } : null; }).filter(Boolean);
     return rows.length ? { rev: rows.reduce((t, r) => t + r.rev, 0) / rows.length, y: rows.reduce((t, r) => t + r.y, 0) / rows.length, beds: rows.map((r) => r.n) } : null;
   };
+  // per bedroom count: average of the listings booked ACTIVE%+ (headline), well-managed (TOP%+) and the best listing
+  const mean = (a) => a.reduce((t, v) => t + v, 0) / a.length;
+  const tiers = (p, beds) => {
+    const cs = compsB(p, beds); if (!cs.length) return null;
+    const act = cs.filter((c) => c.occ >= ACTIVE), t = cs.filter(isTop);
+    const agg = (xs) => ({ n: xs.length, rev: mean(xs.map((c) => c.revenue)), occ: mean(xs.map((c) => c.occ)), adr: mean(xs.map((c) => c.adr)) });
+    return { cs, avg: agg(act.length ? act : cs), top: t.length ? agg(t) : null, best: cs.slice().sort((x, y) => y.revenue - x.revenue)[0] };
+  };
+  // calculator starting points: the occupancy shown, with the nightly rate that gives exactly the income shown
+  const preset = (T, kind, f) => {
+    if (kind === 'best') return { adr: Math.round(T.best.adr), occ: Math.round(T.best.occ), lock: T.best.revenue };
+    const g = kind === 'top' && T.top ? T.top : T.avg, occ = Math.round(g.occ);
+    return { adr: Math.min(2000, Math.max(300, Math.round(g.rev / (occ / 100 * 365 * f)))), occ, lock: g.rev };
+  };
   const ppmTxt = (us, f = k) => { const v = [...new Set(us.map((u) => u.ppm))].sort((a, b) => a - b); return v.length > 1 ? `${f(v[0])}–${f(v[v.length - 1])}` : f(v[0]); };
   const bedName = (n) => (n === 1 ? '1 bedroom' : n + ' bedrooms');
   // income per booked night above the nightly rate (cleaning fees, extras), taken from the listings themselves
@@ -158,9 +172,9 @@
 
   const state = {};
   function setBeds(p, beds) {
-    const st = state[p.key], us = unitsB(p, beds), h = sumB(p, beds), b = h ? (h.top || h.all) : null;
+    const st = state[p.key], us = unitsB(p, beds), T = tiers(p, beds);
     Object.assign(st, { beds, filter: 'all', unit: us.length ? us[0].i : -1, f: extras(compsB(p, beds)) || extras(compsOf(p)) || 1 });
-    if (b) { st.adr = Math.round(b.adr / 10) * 10; st.occ = Math.round(b.occ); }
+    Object.assign(st, T ? preset(T, 'avg', st.f) : { lock: null });
   }
   function renderProject(p) {
     if (!state[p.key]) { state[p.key] = { sort: 'revenue', metric: 'occ', adr: 0, occ: 0 }; setBeds(p, unitFor(p).beds); }
@@ -169,12 +183,16 @@
     ['bar_', 'sc_', 'mo_'].forEach((pre) => { const c = charts[pre + p.key]; if (c) { c.dispose(); delete charts[pre + p.key]; } });
     // one card per bedroom count: the side-by-side summary and the switch for everything below
     const bedCards = types.length > 1 ? `<div class="bedc-row" data-beds>${types.map((n) => {
-      const hh = sumB(p, n), bb = hh.top || hh.all, uu = unitsB(p, n), from = uu.length ? Math.min(...uu.map((x) => price(x.u))) : null;
+      const hh = tiers(p, n), bb = hh.avg, uu = unitsB(p, n), from = uu.length ? Math.min(...uu.map((x) => price(x.u))) : null;
       return `<button class="bedc" data-b="${n}" aria-pressed="${n === beds}"><div class="bt">${bedName(n)}<span>${hh.cs.length} listing${hh.cs.length > 1 ? 's' : ''}</span></div>
-        <div class="bv mono">${k(bb.rev)}<small> / yr</small></div>
+        <div class="bv mono">${k(bb.rev)}<small> / yr · avg</small></div>
         <div class="bs"><span><i>Occ.</i><b class="mono">${Math.round(bb.occ)}%</b></span><span><i>Rate</i><b class="mono">${fmt(bb.adr)}</b></span><span><i>Yield</i><b class="mono acc">${from ? pct(bb.rev / from) : '—'}</b></span></div>
         <div class="bf">${from ? `from ${k(from)} MAD` : `no ${n}-bed in this selection`}</div></button>`; }).join('')}</div>` : '';
-    const pfrom = us.length ? Math.min(...us.map((x) => price(x.u))) : null;
+    const pfrom = us.length ? Math.min(...us.map((x) => price(x.u))) : null, T = tiers(p, beds), A = T ? T.avg : null;
+    const tv = (v, l, cls = '') => `<span class="tv"><b class="mono ${cls}">${v}</b><i>${l}</i></span>`;
+    const tier = (label, sub, rev, occ) => `<div class="tier"><div class="tl">${label}<em>${sub}</em></div>${tv(k(rev), '/ yr', 'ok')}${tv(pfrom ? pct(rev / pfrom) : '—', 'gross yield', 'acc')}${tv(Math.round(occ) + '%', 'occupancy')}</div>`;
+    const same = T && T.top && T.top.n === 1 && isTop(T.best);
+    const tierRow = T ? `<div class="tiers">${T.top && !same ? tier('Well-managed', `${T.top.n} listing${T.top.n > 1 ? 's' : ''} booked ${TOP}%+`, T.top.rev, T.top.occ) : ''}${tier(same ? 'Best listing · well-managed' : 'Best listing', esc(T.best.short || T.best.title) + (same ? ` · booked ${TOP}%+` : ''), T.best.revenue, T.best.occ)}</div>` : '';
     el.innerHTML = `
       <div class="phead"><img src="${p.photo}" alt="${esc(p.name)}" />
         <div><div class="tag">${esc(p.position)}</div><h2>${esc(p.name)}</h2>
@@ -184,16 +202,17 @@
       <div class="kpis">
         ${kpi('Price from', pfrom ? k(pfrom) + '<small>MAD</small>' : '—', pfrom ? esc(us.length + ' apartment' + (us.length > 1 ? 's' : '')) : `no ${beds}-bed in this selection`)}
         ${kpi('Per m²', us.length ? ppmTxt(us.map((x) => x.u), (v) => (us.some((y) => y.u.ppm !== us[0].u.ppm) ? k(v) : fmt(v))) + '<small>MAD</small>' : '—', us.some((x) => x.u.areaNote) ? 'terrace at 50%' : '')}
-        ${kpi('Income / yr', b ? fmt(b.rev) + '<small>MAD</small>' : '—', b ? (h.top ? `well-managed · all: ${k(h.all.rev)}` : 'median') : 'listings soon', 'ok')}
-        ${kpi('Gross yield', b && pfrom ? pct(b.rev / pfrom) : '—', b && pfrom && h.top ? `all listings: ${pct(h.all.rev / pfrom)}` : '', 'acc')}
-        ${kpi('Occupancy', b ? Math.round(b.occ) + '%' : '—', b ? (h.top ? `all: ${Math.round(h.all.occ)}%` : '') : '')}
-        ${kpi('Listings', String(cs.length), h && h.top ? `${h.top.n} well-managed (${TOP}%+)` : '')}
+        ${kpi('Avg income / yr', A ? fmt(A.rev) + '<small>MAD</small>' : '—', A ? `${A.n} listing${A.n > 1 ? 's' : ''} booked ${ACTIVE}%+` : 'listings soon', 'ok')}
+        ${kpi('Avg gross yield', A && pfrom ? pct(A.rev / pfrom) : '—', A && pfrom ? `on ${k(pfrom)} MAD` : '', 'acc')}
+        ${kpi('Avg occupancy', A ? Math.round(A.occ) + '%' : '—', A ? `rate ${fmt(A.adr)} MAD` : '')}
+        ${kpi('Listings', String(cs.length), T && T.top ? `${T.top.n} well-managed (${TOP}%+)` : '')}
       </div>
+      ${tierRow}
       ${cs.length ? `
       <div class="grid2">
         <div class="panel calc"><h3>Return calculator</h3>
           ${us.length > 1 ? `<div class="seg" data-units>${us.map((x) => `<button data-u="${x.i}" aria-pressed="${x.i === st.unit}">${esc(x.u.label.split(' + ')[0] + (us.some((y) => y !== x && y.u.label === x.u.label) && x.u.floor ? ' · ' + x.u.floor : ''))}</button>`).join('')}</div>` : `<div class="unitlbl">${u ? `${esc(u.label)} · ${fmt(price(u))} MAD` : `No ${beds}-bed apartment in this selection: income only`}</div>`}
-          <div class="presets">${[['top', 'Well-managed'], ['best', 'Best listing']].filter(([kk]) => kk !== 'top' || h.top).map(([kk, l]) => `<button class="btn small" data-preset="${kk}">${l}</button>`).join('')}</div>
+          <div class="presets">${[['avg', 'Average'], ['top', 'Well-managed'], ['best', 'Best listing']].filter(([kk]) => kk !== 'top' || h.top).map(([kk, l]) => `<button class="btn small" data-preset="${kk}">${l}</button>`).join('')}</div>
           <label class="slider"><span>Nightly rate</span><input type="range" min="300" max="2000" step="1" data-k="adr" value="${st.adr}" /><b class="mono" data-out="adr"></b></label>
           <label class="slider"><span>Occupancy</span><input type="range" min="10" max="95" step="1" data-k="occ" value="${st.occ}" /><b class="mono" data-out="occ"></b></label>
           <div class="calcout"><div><div class="lbl">Income / yr</div><div class="big ok mono" data-out="inc"></div></div><div><div class="lbl">Gross yield</div><div class="big acc mono" data-out="yld"></div></div></div>
@@ -221,17 +240,17 @@
     el.querySelector('[data-units]')?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st.unit = +bt.dataset.u; $$('[data-units] button', el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
     el.querySelector('.presets').addEventListener('click', (e) => {
       const bt = e.target.closest('[data-preset]'); if (!bt) return;
-      const pick = bt.dataset.preset === 'top' ? stats(cs.filter(isTop)) : (() => { const c = cs.slice().sort((a, b2) => b2.revenue - a.revenue)[0]; return { adr: c.adr, occ: c.occ }; })();
-      st.adr = Math.round(pick.adr); st.occ = Math.round(pick.occ); $('[data-k="adr"]', el).value = st.adr; $('[data-k="occ"]', el).value = st.occ; drawProject(p);
+      const pick = preset(tiers(p, st.beds), bt.dataset.preset, st.f);
+      Object.assign(st, pick); $('[data-k="adr"]', el).value = st.adr; $('[data-k="occ"]', el).value = st.occ; drawProject(p);
     });
-    $$('input[type=range]', el).forEach((r) => r.addEventListener('input', () => { st[r.dataset.k] = +r.value; drawProject(p, true); }));
+    $$('input[type=range]', el).forEach((r) => r.addEventListener('input', () => { st[r.dataset.k] = +r.value; st.lock = null; drawProject(p, true); }));
   }
 
   function drawProject(p, calcOnly) {
     const el = $(`[data-panel="${p.key}"]`), st = state[p.key], all = compsB(p, st.beds);
     if (!all.length) return;
     const u = st.unit >= 0 ? p.units[st.unit] : null, pr = u ? price(u) : null;
-    const inc = st.adr * (st.occ / 100) * 365 * st.f;
+    const inc = st.lock != null ? st.lock : st.adr * (st.occ / 100) * 365 * st.f;
     $('[data-out="adr"]', el).textContent = fmt(st.adr) + ' MAD'; $('[data-out="occ"]', el).textContent = st.occ + '%';
     $('[data-out="inc"]', el).textContent = fmt(inc) + ' MAD'; $('[data-out="f"]', el).textContent = st.f.toFixed(2); $('[data-out="yld"]', el).textContent = pr ? pct(inc / pr) : '—';
     // yield scale: each listing's income on this apartment vs the scenario
