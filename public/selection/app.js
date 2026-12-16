@@ -25,17 +25,32 @@
   const price = (u) => u.m2 * u.ppm;
   const compsFor = (p, u) => (p.comps || []).filter((c) => !u || c.beds === u.beds);
   const range = (arr) => { const s = arr.slice().sort((a, b) => a - b); const m = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; return { min: s[0], max: s[s.length - 1], med: m, n: s.length }; };
+  // "Well-managed" = comparables booked at least TOP % of the nights (set per selection as topOcc).
+  let TOP = 70;
+  const isTop = (c) => c.occ >= TOP;
   const yieldTxt = (p, u) => {
     const cs = compsFor(p, u); if (!cs.length) return '—';
-    const r = range(cs.map((c) => c.revenue)); const pr = price(u);
-    if (r.n === 1) return pct(r.min / pr);
-    if (r.n === 2) return `${pct(r.min / pr)} – ${pct(r.max / pr)}`;
-    return `${pct(r.med / pr)} <small class="muted">(${pct(r.min / pr)} – ${pct(r.max / pr)})</small>`;
+    const pr = price(u); const all = range(cs.map((c) => c.revenue));
+    const top = cs.filter(isTop);
+    const span = (r) => (r.n === 1 ? pct(r.min / pr) : `${pct(r.med / pr)} <small class="muted">(${pct(r.min / pr)} – ${pct(r.max / pr)})</small>`);
+    if (!top.length) return span(all);
+    return `${span(range(top.map((c) => c.revenue)))}${top.length < cs.length ? `<br><small class="muted">all ${all.n} listings: ${pct(all.med / pr)}</small>` : ''}`;
   };
+
+  // Two headline tiles above the comparable cards: well-managed vs all listings.
+  function summary(p, comps) {
+    const u = p.units.find((x) => comps.some((c) => c.beds === x.beds)); if (!u) return '';
+    const cs = comps.filter((c) => c.beds === u.beds), top = cs.filter(isTop), pr = price(u);
+    const tile = (cls, label, arr) => { const r = range(arr.map((c) => c.revenue)); const adr = range(arr.map((c) => c.adr)); const occ = range(arr.map((c) => c.occ));
+      return `<div class="sum ${cls}"><div class="l">${label}</div><div class="v">${fmt(r.med)} <small>MAD / yr</small></div>
+        <div class="s">${pct(r.med / pr)} gross on the ${esc(u.label.split(' + ')[0])} · ${fmt(adr.med)} MAD / night · ${occ.med.toFixed(0)}% booked</div></div>`; };
+    return `<div class="sumrow">${top.length ? tile('top', `Well-managed (${TOP}%+ booked) · median of ${top.length}`, top) : ''}${tile('', `All ${cs.length} listings · median`, cs)}</div>`;
+  }
 
   // ---------- render ----------
   function render(D) {
     const P = D.projects;
+    TOP = D.topOcc || 70;
     document.title = `Selection ${D.id} · Market data — Maghreb Estates`;
     $('#eyebrow').textContent = `Maghreb Estates · Market data · Selection ${D.id}`;
     $('#title').textContent = `${D.city} · ${P.length} selected projects`;
@@ -52,7 +67,8 @@
     const ov = $('[data-panel="overview"]');
     ov.innerHTML = `<div class="grid3">${P.map((p) => {
       const pr = p.units.map(price); const cs = p.comps || [];
-      const rr = cs.length ? range(cs.map((c) => c.revenue)) : null;
+      const tops = cs.filter(isTop);
+      const rr = cs.length ? range((tops.length ? tops : cs).map((c) => c.revenue)) : null;
       const ppm = [...new Set(p.units.map((u) => u.ppm))].sort((a, b) => a - b);
       return `<article class="pcard"><img src="${p.photo}" alt="${esc(p.name)}" loading="lazy" />
         <div class="body"><div class="tag">${esc(p.position)}</div><h4>${esc(p.name)}</h4>
@@ -60,12 +76,12 @@
           <div class="stat"><div class="l">From</div><div class="v">${k(Math.min(...pr))} <small>MAD</small></div></div>
           <div class="stat"><div class="l">Price per m²</div><div class="v">${ppm.map((x) => fmt(x)).join('–')}</div></div>
           <div class="stat"><div class="l">${p.status === 'Ready' ? 'Ready' : 'Delivery'}</div><div class="v">${esc(p.delivery)}</div></div>
-          <div class="stat"><div class="l">Comparable income / yr</div><div class="v">${rr ? (rr.n > 1 ? `${k(rr.min)}–${k(rr.max)}` : k(rr.min)) : '<small>being added</small>'}</div></div>
+          <div class="stat"><div class="l">${tops.length ? 'Income / yr, well-managed' : 'Comparable income / yr'}</div><div class="v">${rr ? (rr.n > 1 ? `${k(rr.min)}–${k(rr.max)}` : k(rr.min)) : '<small>being added</small>'}</div></div>
         </div>
         <button class="btn go" data-goto="${p.key}">View ${esc(p.name)} →</button></div></article>`;
     }).join('')}</div>
     <div class="panel"><h3>Where they are</h3><p class="desc">The three selected projects${P.some((p) => (p.comps || []).some((c) => c.lat)) ? ' and the comparable rentals' : ''}.</p><div id="map"></div></div>
-    <div class="panel"><h3>All available apartments</h3><p class="desc">Gross yield = income of comparable holiday rentals (same number of bedrooms) ÷ price, before costs. With three or more comparables: the median, with the full range in brackets.</p>
+    <div class="panel"><h3>All available apartments</h3><p class="desc">Gross yield = income of comparable holiday rentals (same number of bedrooms) ÷ price, before costs. Main figure: well-managed listings (${TOP}%+ of nights booked), median with range in brackets; below it, the median of all listings.</p>
       <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th>View</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
       ${P.flatMap((p) => p.units.map((u) => `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td>${esc(u.view)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`)).join('')}
       </tbody></table></div></div>`;
@@ -85,11 +101,12 @@
           <div class="tbl-wrap"><table><thead><tr><th>Apartment</th><th>Floor</th><th>View</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
           ${p.units.map((u) => `<tr><td class="pname">${esc(u.label)}</td><td>${esc(u.floor)}</td><td>${esc(u.view)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`).join('')}
           </tbody></table></div></div>
-        <div class="panel"><h3>Comparable holiday rentals</h3><p class="desc">Real listings near ${esc(p.name)}, with their last 12 months on AirROI. Open a listing to check its calendar and prices yourself.</p>
+        <div class="panel"><h3>Comparable holiday rentals</h3><p class="desc">Real listings near ${esc(p.name)}, with their last 12 months on AirROI. Well-managed listings (${TOP}%+ of nights booked) show what is achievable here with good photos, pricing and hosting; the others are shown for completeness. Open a listing to check its calendar and prices yourself.</p>
+          ${comps.length ? summary(p, comps) : ''}
           ${comps.length ? `<div class="comps">${comps.map((c) => {
             const u = p.units.find((x) => x.beds === c.beds) || mainUnit;
             return `<article class="comp"><img src="${c.img}" alt="${esc(c.title)}" loading="lazy" />
-              <div class="body"><h4>${esc(c.title)}</h4>
+              <div class="body">${isTop(c) ? `<span class="badge">Well-managed · ${c.occ.toFixed(0)}% booked</span>` : ''}<h4>${esc(c.title)}</h4>
                 <div class="meta">${c.beds} bedroom${c.beds > 1 ? 's' : ''} · ${c.baths} bath${c.baths > 1 ? 's' : ''} · ${c.guests} guests${c.rating ? ` · <span class="star">★</span> ${c.rating.toFixed(1)} (${c.reviews} reviews)` : ''}${c.sea ? ' · sea view' : ''}</div>
                 <div class="cstats"><div class="first"><div class="l">Income / year</div><div class="v big">${fmt(c.revenue)} <small class="muted">MAD</small></div></div>
                   <div><div class="l">Avg. nightly rate</div><div class="v">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</div></div>
@@ -114,6 +131,7 @@
       <div class="defs"><div class="def"><b>Nightly rate</b><span>Average price paid per booked night.</span></div><div class="def"><b>Occupancy</b><span>Share of available nights that were booked.</span></div>
       <div class="def"><b>Income / year</b><span>AirROI estimate of a full year of income for the listing.</span></div><div class="def"><b>Gross yield</b><span>Income per year ÷ purchase price, before costs.</span></div></div></div>
       <div class="panel"><h3>How the comparables were chosen</h3><p class="desc" style="font-size:14px">Same street or within a few minutes’ walk, same number of bedrooms, active for a full year. Each card links to the live listing, so prices and calendars can be checked directly.</p></div>
+      <div class="panel"><h3>Well-managed listings</h3><p class="desc" style="font-size:14px">Listings booked on ${TOP}% or more of their nights. They are comparable apartments in the same streets; the difference with the rest is mostly pricing, photos, reviews and hosting. Their results show what is achievable here with good management. The median of all listings is always shown next to it.</p></div>
       <div class="panel"><h3>Sources</h3><p class="desc" style="font-size:14px">Holiday rentals: AirROI (12 months). Projects, prices per m², plans and distances: AAFER Immobilier, December 2026. Estimates based on market data, not guaranteed.</p></div>`;
 
     // Tabs
