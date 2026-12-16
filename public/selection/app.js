@@ -30,6 +30,19 @@
   const compsOf = (p) => (p.comps || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
   const unitFor = (p) => p.units.find((u) => (p.comps || []).some((c) => c.beds === u.beds)) || p.units[0];
   const stats = (cs) => ({ n: cs.length, rev: med(cs.map((c) => c.revenue)), occ: med(cs.map((c) => c.occ)), adr: med(cs.map((c) => c.adr)) });
+  // full sea view vs the rest: median rate, occupancy and income side by side
+  const viewCmp = (cs) => {
+    const vf = cs.filter((c) => c.sea === 'full'), vo = cs.filter((c) => c.sea !== 'full');
+    if (!vf.length || !vo.length) return '';
+    const a = stats(vf), b = stats(vo);
+    const lbl = vo.every((c) => c.sea === 'partial') ? 'partial sea view' : vo.every((c) => !c.sea) ? 'no sea view' : 'the rest';
+    const sg = (v) => (v >= 0 ? '+' : '−') + Math.abs(v);
+    const cell = (name, x, y, d, f) => `<div class="vc"><span>${name}</span><div><b class="mono">${f(x)}</b> <em class="mono">vs ${f(y)}</em></div><i class="mono ${d[0] === '+' ? 'up' : 'dn'}">${d}</i></div>`;
+    return `<div class="vcmp"><div class="vt"><span class="badge sea">sea view</span> vs <span class="badge sea pl">${lbl}</span></div>
+      ${cell('Rate', a.adr, b.adr, sg(Math.round((a.adr / b.adr - 1) * 100)) + '%', fmt)}
+      ${cell('Occupancy', a.occ, b.occ, sg(Math.round(a.occ - b.occ)) + ' pts', (v) => v.toFixed(0) + '%')}
+      ${cell('Income', a.rev, b.rev, sg(Math.round((a.rev / b.rev - 1) * 100)) + '%', k)}</div>`;
+  };
   const headline = (p) => { const cs = (p.comps || []).filter((c) => c.beds === unitFor(p).beds); const t = cs.filter(isTop); return cs.length ? { all: stats(cs), top: t.length ? stats(t) : null, cs } : null; };
 
   // ---------- charts ----------
@@ -150,7 +163,7 @@
         <div class="panel"><div class="ph"><h3>Income per listing</h3>
           <div class="ctrl"><div class="seg" data-filter><button data-f="all" aria-pressed="true">All</button>${h.top ? `<button data-f="top" aria-pressed="false">${TOP}%+</button>` : ''}${cs.some((c) => c.sea) ? '<button data-f="sea" aria-pressed="false">Sea view</button>' : ''}</div>
           <div class="seg" data-sort><button data-s="revenue" aria-pressed="true">Income</button><button data-s="occ" aria-pressed="false">Occ.</button><button data-s="adr" aria-pressed="false">Rate</button></div></div></div>
-          <div class="chart" id="bar_${p.key}" style="height:${Math.max(220, cs.length * 56 + 40)}px"></div></div>
+          <div class="chart" id="bar_${p.key}" style="height:${Math.max(220, cs.length * 56 + 40)}px"></div>${viewCmp(cs)}</div>
       </div>
       <div class="grid2">
         <div class="panel"><h3>Nightly rate × occupancy <span class="hint">bubble = income</span></h3><div class="chart" id="sc_${p.key}" style="height:320px"></div></div>
@@ -204,7 +217,7 @@
       xAxis: { type: 'value', name: 'MAD / night', nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisCommon, min: (v) => Math.max(0, Math.floor(Math.min(v.min, xLo) / 100) * 100), max: (v) => Math.ceil(Math.max(v.max, xHi) / 100) * 100 },
       yAxis: { type: 'value', min: 0, max: 100, ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: '{value}%' } },
       series: [{ type: 'scatter', data: all.map((c) => ({ name: c.short || c.title, value: [c.adr, c.occ, c.revenue], itemStyle: { color: isTop(c) ? C.ok : C.sage, opacity: 0.9 } })), symbolSize: (v) => 16 + 34 * Math.sqrt(v[2] / maxRev),
-        label: { show: true, position: 'top', formatter: (d) => d.name + (all.find((c) => (c.short || c.title) === d.name)?.sea ? ' · sea' : ''), color: C.green, fontSize: 11 },
+        label: { show: true, position: 'top', formatter: (d) => { const sv = all.find((c) => (c.short || c.title) === d.name)?.sea; return d.name + (sv === 'partial' ? ' · partial sea' : sv ? ' · sea view' : ''); }, color: C.green, fontSize: 11 },
         markArea: { silent: true, itemStyle: { color: 'rgba(47,95,42,0.06)' }, data: [[{ yAxis: TOP }, { yAxis: 100 }]], label: { show: true, position: 'insideTopLeft', formatter: `${TOP}%+ booked`, color: C.ok, fontSize: 11 } } },
         { type: 'scatter', symbol: 'diamond', symbolSize: 16, itemStyle: { color: C.accent }, data: [[st.adr, st.occ, inc]], z: 5 }] });
     // monthly
