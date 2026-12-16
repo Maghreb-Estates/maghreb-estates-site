@@ -35,8 +35,11 @@
   let D, TOP = 70;
   const price = (u) => u.m2 * u.ppm;
   const isTop = (c) => c.occ >= TOP;
-  const compsOf = (p) => (p.comps || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
-  const unitFor = (p) => p.units.find((u) => (p.comps || []).some((c) => c.beds === u.beds)) || p.units[0];
+  // listings of a project: its own, or a set shared by neighbouring projects (compGroup); order per project via rankBy
+  const pool = (p) => p.comps || (D.compGroups || {})[p.compGroup] || [];
+  const rk = (p, c) => (c.rankBy && c.rankBy[p.key]) || c.rank || 99;
+  const compsOf = (p) => pool(p).slice().sort((a, b) => rk(p, a) - rk(p, b));
+  const unitFor = (p) => p.units.find((u) => pool(p).some((c) => c.beds === u.beds)) || p.units[0];
   const stats = (cs) => ({ n: cs.length, rev: med(cs.map((c) => c.revenue)), occ: med(cs.map((c) => c.occ)), adr: med(cs.map((c) => c.adr)) });
   // view of a listing: 'full' | 'partial' | 'none' (unset = not recorded)
   const SEA = { full: 'sea view', partial: 'partial sea view', none: 'no sea view' };
@@ -53,7 +56,7 @@
         <b class="mono vi">${k(st2.rev)}</b>${i ? `<i class="mono ${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '+' : '−'}${Math.abs(dv)}% vs ${SEA[gs[0].v]}</i>` : '<i class="mono">income / yr</i>'}
         <div class="vs"><span>${Math.round(st2.occ)}%<small>occ.</small></span><span>${fmt(st2.adr)}<small>rate</small></span></div></div>`; }).join('')}</div>`;
   };
-  const bedsOf = (p) => [...new Set((p.comps || []).map((c) => c.beds))].sort((a, b) => a - b);
+  const bedsOf = (p) => [...new Set(pool(p).map((c) => c.beds))].filter((n) => p.units.some((u) => u.beds === n)).sort((a, b) => a - b);
   const compsB = (p, beds) => compsOf(p).filter((c) => c.beds === beds);
   const unitsB = (p, beds) => p.units.map((u, i) => ({ u, i })).filter((x) => x.u.beds === beds);
   const sumB = (p, beds) => { const cs = compsB(p, beds), t = cs.filter(isTop); return cs.length ? { all: stats(cs), top: t.length ? stats(t) : null, cs } : null; };
@@ -131,7 +134,7 @@
     <div class="panel"><h3>Location</h3><div id="map"></div></div>
     <div class="panel"><h3>All available apartments</h3>
       <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Per m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
-      ${P.flatMap((p) => p.units.map((u) => { const cs = (p.comps || []).filter((c) => c.beds === u.beds), t = cs.filter(isTop), use = t.length ? t : cs;
+      ${P.flatMap((p) => p.units.map((u) => { const cs = pool(p).filter((c) => c.beds === u.beds), t = cs.filter(isTop), use = t.length ? t : cs;
         return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${use.length ? pct(med(use.map((c) => c.revenue)) / price(u)) : '—'}</td></tr>`; })).join('')}
       </tbody></table></div></div>`;
   }
@@ -262,7 +265,7 @@
       series: withM.map((c) => ({ name: c.short || c.title, type: 'line', smooth: true, symbol: 'circle', symbolSize: 5, lineStyle: { width: 2.5 }, data: c.monthly[mk] })) });
     // rows
     const mx = { rev: Math.max(...all.map((c) => c.revenue)), adr: Math.max(...all.map((c) => c.adr)) };
-    const rowsCs = cs.slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
+    const rowsCs = cs.slice().sort((a, b) => rk(p, a) - rk(p, b));
     $('[data-rows]', el).innerHTML = rowsCs.map((c) => `<div class="row" data-row="${c.rank}" tabindex="0"><div class="th"><img src="${c.img}" alt="" /><span class="pc">${c.gallery && c.gallery.n > 1 ? c.gallery.n + ' photos' : 'details'}</span></div>
       <div class="rt"><div class="rname">${esc(c.title)}</div><div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}${isTop(c) ? ' · <span class="badge">well-managed</span>' : ''}${SEA[c.sea] ? ' · ' + seaBadge(c) : ''}</div>${c.note ? `<div class="rnote">${esc(c.note)}</div>` : ''}</div>
       <div class="ms"><div class="m"><span>Income</span><b class="mono ok">${k(c.revenue)}</b><i style="width:${c.revenue / mx.rev * 100}%" class="okb"></i></div>

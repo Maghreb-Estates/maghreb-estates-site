@@ -55,7 +55,8 @@ rmSync(gDir, { recursive: true, force: true });
 
 // photo galleries: one encrypted file per listing, same key as the selection itself
 let gi = 0, gBytes = 0;
-for (const p of data.projects || []) for (const c of p.comps || []) {
+const allComps = [...(data.projects || []).flatMap((p) => p.comps || []), ...Object.values(data.compGroups || {}).flat()];
+for (const c of allComps) {
   if (!Array.isArray(c.gallery) || !c.gallery.length) continue;
   const before = bytes, imgs = inline(c.gallery); gBytes += bytes - before; bytes = before;
   mkdirSync(gDir, { recursive: true });
