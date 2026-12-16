@@ -3,145 +3,104 @@
 // and renders the selected projects. Build a selection with scripts/selection/build-selection.mjs.
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n) => Math.round(n).toLocaleString('en-GB');
   const k = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2).replace(/0$/, '') + 'M' : Math.round(n / 1000) + 'k');
-  const pct = (v) => (v * 100).toFixed(1) + '%';
+  const pct = (v, d = 1) => (v * 100).toFixed(d) + '%';
   const norm = (s) => s.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const med = (a) => { const s = a.slice().sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
   const params = new URLSearchParams(location.search);
   const sid = (params.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
   const STORE = 'sel_' + sid;
+  const C = { green: '#1C2E1D', mid: '#34522e', ok: '#2f5f2a', sage: '#A9B5A3', accent: '#C4622D', gold: '#C9A84C', muted: '#55685a', border: '#d8d1c4', line: ['#2f5f2a', '#C4622D', '#C9A84C', '#6b7fa8', '#8a9a8a', '#9b3b1c'] };
 
-  async function decrypt(env, code) {
-    const enc = new TextEncoder();
-    const base = await crypto.subtle.importKey('raw', enc.encode(norm(code)), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(env.salt), iterations: env.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  async function deriveKey(env, code) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(code)), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(env.salt), iterations: env.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  }
+  async function openEnv(key, env) {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(env.iv) }, key, b64(env.ct));
     return JSON.parse(new TextDecoder().decode(pt));
   }
-
-  // ---------- calculations ----------
-  const price = (u) => u.m2 * u.ppm;
-  const compsFor = (p, u) => (p.comps || []).filter((c) => !u || c.beds === u.beds);
-  const range = (arr) => { const s = arr.slice().sort((a, b) => a - b); const m = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; return { min: s[0], max: s[s.length - 1], med: m, n: s.length }; };
-  // "Well-managed" = comparables booked at least TOP % of the nights (set per selection as topOcc).
-  let TOP = 70;
-  const isTop = (c) => c.occ >= TOP;
-  const yieldTxt = (p, u) => {
-    const cs = compsFor(p, u); if (!cs.length) return '—';
-    const pr = price(u); const all = range(cs.map((c) => c.revenue));
-    const top = cs.filter(isTop);
-    const span = (r) => (r.n === 1 ? pct(r.min / pr) : `${pct(r.med / pr)} <small class="muted">(${pct(r.min / pr)} – ${pct(r.max / pr)})</small>`);
-    if (!top.length) return span(all);
-    return `${span(range(top.map((c) => c.revenue)))}${top.length < cs.length ? `<br><small class="muted">all ${all.n} listings: ${pct(all.med / pr)}</small>` : ''}`;
+  let KEY = null;
+  // a listing's photos live in their own encrypted file, fetched the first time it is opened
+  const gCache = {};
+  const loadGallery = (c) => {
+    const g = c.gallery; if (!g || !g.file) return Promise.resolve([c.img]);
+    return (gCache[g.file] ||= fetch('data/' + g.file).then((r) => r.json()).then((env) => openEnv(KEY, env)).catch(() => [c.img]));
   };
 
-  // Two headline tiles above the comparable cards: well-managed vs all listings.
-  function summary(p, comps) {
-    const u = p.units.find((x) => comps.some((c) => c.beds === x.beds)); if (!u) return '';
-    const cs = comps.filter((c) => c.beds === u.beds), top = cs.filter(isTop), pr = price(u);
-    const tile = (cls, label, arr) => { const r = range(arr.map((c) => c.revenue)); const adr = range(arr.map((c) => c.adr)); const occ = range(arr.map((c) => c.occ));
-      return `<div class="sum ${cls}"><div class="l">${label}</div><div class="v">${fmt(r.med)} <small>MAD / yr</small></div>
-        <div class="s">${pct(r.med / pr)} gross on the ${esc(u.label.split(' + ')[0])} · ${fmt(adr.med)} MAD / night · ${occ.med.toFixed(0)}% booked</div></div>`; };
-    return `<div class="sumrow">${top.length ? tile('top', `Well-managed (${TOP}%+ booked) · median of ${top.length}`, top) : ''}${tile('', `All ${cs.length} listings · median`, cs)}</div>`;
-  }
+  let D, TOP = 70;
+  const price = (u) => u.m2 * u.ppm;
+  const isTop = (c) => c.occ >= TOP;
+  // listings of a project: its own, or a set shared by neighbouring projects (compGroup); order per project via rankBy
+  const pool = (p) => p.comps || (D.compGroups || {})[p.compGroup] || [];
+  const rk = (p, c) => (c.rankBy && c.rankBy[p.key]) || c.rank || 99;
+  const compsOf = (p) => pool(p).slice().sort((a, b) => rk(p, a) - rk(p, b));
+  const unitFor = (p) => p.units.find((u) => pool(p).some((c) => c.beds === u.beds)) || p.units[0];
+  const stats = (cs) => ({ n: cs.length, rev: med(cs.map((c) => c.revenue)), occ: med(cs.map((c) => c.occ)), adr: med(cs.map((c) => c.adr)) });
+  // view of a listing: 'full' | 'partial' | 'none' (unset = not recorded)
+  const SEA = { full: 'sea view', partial: 'partial sea view', none: 'no sea view' };
+  const hasSea = (c) => c.sea === 'full' || c.sea === 'partial';
+  const seaBadge = (c) => (SEA[c.sea] ? `<span class="badge sea ${c.sea}">${SEA[c.sea]}</span>` : '');
+  // listings grouped by view, side by side: median income, occupancy and rate, income vs the sea-view group
+  const viewCmp = (cs) => {
+    const gs = ['full', 'partial', 'none'].map((v) => ({ v, cs: cs.filter((c) => c.sea === v) })).filter((g) => g.cs.length);
+    if (gs.length < 2 || !gs.some((g) => g.v !== 'none')) return '';
+    const base = stats(gs[0].cs);
+    return `<div class="vcmp" style="grid-template-columns:repeat(${gs.length},minmax(0,1fr))">${gs.map((g, i) => {
+      const st2 = stats(g.cs), dv = Math.round((st2.rev / base.rev - 1) * 100);
+      return `<div class="vg"><div class="vt"><span class="badge sea ${g.v}">${SEA[g.v]}</span><em>${g.cs.length}</em></div>
+        <b class="mono vi">${k(st2.rev)}</b>${i ? `<i class="mono ${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '+' : '−'}${Math.abs(dv)}% vs ${SEA[gs[0].v]}</i>` : '<i class="mono">income / yr</i>'}
+        <div class="vs"><span>${Math.round(st2.occ)}%<small>occ.</small></span><span>${fmt(st2.adr)}<small>rate</small></span></div></div>`; }).join('')}</div>`;
+  };
+  const bedsOf = (p) => [...new Set(pool(p).map((c) => c.beds))].filter((n) => p.units.some((u) => u.beds === n)).sort((a, b) => a - b);
+  const compsB = (p, beds) => compsOf(p).filter((c) => c.beds === beds);
+  const unitsB = (p, beds) => p.units.map((u, i) => ({ u, i })).filter((x) => x.u.beds === beds);
+  const sumB = (p, beds) => { const cs = compsB(p, beds), t = cs.filter(isTop); return cs.length ? { all: stats(cs), top: t.length ? stats(t) : null, cs } : null; };
+  const headline = (p) => sumB(p, unitFor(p).beds);
+  const bedName = (n) => (n === 1 ? '1 bedroom' : n + ' bedrooms');
+  // income per booked night above the nightly rate (cleaning fees, extras), taken from the listings themselves
+  const extras = (cs) => med(cs.filter((c) => !c.adrApprox && c.adr && c.occ).map((c) => c.revenue / (c.adr * c.occ / 100 * 365)));
+
+  // ---------- charts ----------
+  const charts = {};
+  const chart = (id, opt) => {
+    const el = document.getElementById(id); if (!el || !window.echarts) return null;
+    let c = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: 'svg' });
+    c.setOption(Object.assign({ textStyle: { fontFamily: 'Jost, system-ui, sans-serif', color: C.green }, animationDuration: 500 }, opt), true);
+    charts[id] = c; return c;
+  };
+  addEventListener('resize', () => Object.values(charts).forEach((c) => c.resize()));
+  const tip = { trigger: 'item', backgroundColor: '#fff', borderColor: C.border, textStyle: { color: C.green, fontSize: 12 } };
+  const axisCommon = { axisLine: { lineStyle: { color: C.border } }, axisLabel: { color: C.muted, fontSize: 11, hideOverlap: true }, splitLine: { lineStyle: { color: '#ece7db' } } };
 
   // ---------- render ----------
-  function render(D) {
+  function render() {
     const P = D.projects;
     TOP = D.topOcc || 70;
     document.title = `Selection ${D.id} · Market data — Maghreb Estates`;
     $('#eyebrow').textContent = `Maghreb Estates · Market data · Selection ${D.id}`;
     $('#title').textContent = `${D.city} · ${P.length} selected projects`;
-    $('#metaLine').textContent = `Prepared for ${D.client} · generated ${new Date(D.generated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · holiday-rental data: AirROI · project data: AAFER Immobilier`;
-    $('#activeBar').innerHTML = `<span class="lbl">Selection</span>` + P.map((p) => `<span class="chip"><span class="dot"></span>${esc(p.name)}</span>`).join('') +
-      (D.filters || []).map((f) => `<span class="chip plain">${esc(f)}</span>`).join('');
-    $('#foot').innerHTML = 'Holiday-rental figures are AirROI estimates for the listed properties: gross, before costs, not guaranteed. Prices, availability, payment terms and delivery are confirmed per apartment. Map: Esri, © OpenStreetMap contributors.';
-
-    const tabs = [['overview', 'Overview'], ...P.map((p) => [p.key, p.name]), ['costs', 'Costs & payment'], ['method', 'Data & method']];
+    $('#metaLine').textContent = `Prepared for ${D.client} · ${new Date(D.generated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · AirROI · AAFER Immobilier`;
+    $('#activeBar').innerHTML = `<span class="lbl">Selection</span>` + P.map((p) => `<span class="chip"><span class="dot"></span>${esc(p.name)}</span>`).join('') + (D.filters || []).map((f) => `<span class="chip plain">${esc(f)}</span>`).join('');
+    $('#foot').textContent = 'Holiday-rental figures: AirROI, last 12 months; gross, before costs, not guaranteed. Monthly figures read from AirROI charts (approx.). Prices and availability confirmed per apartment. Map: Esri, © OpenStreetMap contributors.';
+    const tabs = [['overview', 'Overview'], ...P.map((p) => [p.key, p.name]), ['costs', 'Costs'], ['method', 'Method']];
     $('#tabs').innerHTML = tabs.map(([id, l]) => `<button role="tab" data-tab="${id}">${esc(l)}</button>`).join('');
     $('#panels').innerHTML = tabs.map(([id]) => `<section data-panel="${id}" class="hidden"></section>`).join('');
+    renderOverview(P); P.forEach(renderProject); renderCosts(); renderMethod();
 
-    // Overview
-    const ov = $('[data-panel="overview"]');
-    ov.innerHTML = `<div class="grid3">${P.map((p) => {
-      const pr = p.units.map(price); const cs = p.comps || [];
-      const tops = cs.filter(isTop);
-      const rr = cs.length ? range((tops.length ? tops : cs).map((c) => c.revenue)) : null;
-      const ppm = [...new Set(p.units.map((u) => u.ppm))].sort((a, b) => a - b);
-      return `<article class="pcard"><img src="${p.photo}" alt="${esc(p.name)}" loading="lazy" />
-        <div class="body"><div class="tag">${esc(p.position)}</div><h4>${esc(p.name)}</h4>
-        <div class="stats">
-          <div class="stat"><div class="l">From</div><div class="v">${k(Math.min(...pr))} <small>MAD</small></div></div>
-          <div class="stat"><div class="l">Price per m²</div><div class="v">${ppm.map((x) => fmt(x)).join('–')}</div></div>
-          <div class="stat"><div class="l">${p.status === 'Ready' ? 'Ready' : 'Delivery'}</div><div class="v">${esc(p.delivery)}</div></div>
-          <div class="stat"><div class="l">${tops.length ? 'Income / yr, well-managed' : 'Comparable income / yr'}</div><div class="v">${rr ? (rr.n > 1 ? `${k(rr.min)}–${k(rr.max)}` : k(rr.min)) : '<small>being added</small>'}</div></div>
-        </div>
-        <button class="btn go" data-goto="${p.key}">View ${esc(p.name)} →</button></div></article>`;
-    }).join('')}</div>
-    <div class="panel"><h3>Where they are</h3><p class="desc">The three selected projects${P.some((p) => (p.comps || []).some((c) => c.lat)) ? ' and the comparable rentals' : ''}.</p><div id="map"></div></div>
-    <div class="panel"><h3>All available apartments</h3><p class="desc">Gross yield = income of comparable holiday rentals (same number of bedrooms) ÷ price, before costs. Main figure: well-managed listings (${TOP}%+ of nights booked), median with range in brackets; below it, the median of all listings.</p>
-      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th>View</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
-      ${P.flatMap((p) => p.units.map((u) => `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td>${esc(u.view)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`)).join('')}
-      </tbody></table></div></div>`;
-
-    // Project tabs
-    P.forEach((p) => {
-      const el = $(`[data-panel="${p.key}"]`);
-      const comps = (p.comps || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
-      const mainUnit = p.units[0];
-      el.innerHTML = `<div class="hero"><img src="${p.photo}" alt="${esc(p.name)}" />
-        <div><div class="tag">${esc(p.position)}</div><h2>${esc(p.name)}: ${esc(p.headline)}</h2>
-          <div class="facts">${p.facts.map(([l, v]) => `<div class="fact"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>
-          <div class="lists"><div><h5>On foot</h5><ul>${p.walk.map(([l, m]) => `<li><span>${esc(l)}</span><span class="m">${m} min</span></li>`).join('')}</ul></div>
-          <div><h5>By car</h5><ul>${p.car.map(([l, m]) => `<li><span>${esc(l)}</span><span class="m">${m} min</span></li>`).join('')}</ul></div></div>
-          <ul class="bullets">${p.building.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div></div>
-        <div class="panel"><h3>Available apartments</h3>${p.units.some((u) => u.areaNote) ? `<p class="desc">${esc(p.units.find((u) => u.areaNote).areaNote)}</p>` : '<p class="desc">Prices as quoted by the developer.</p>'}
-          <div class="tbl-wrap"><table><thead><tr><th>Apartment</th><th>Floor</th><th>View</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
-          ${p.units.map((u) => `<tr><td class="pname">${esc(u.label)}</td><td>${esc(u.floor)}</td><td>${esc(u.view)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`).join('')}
-          </tbody></table></div></div>
-        <div class="panel"><h3>Comparable holiday rentals</h3><p class="desc">Real listings near ${esc(p.name)}, with their last 12 months on AirROI. Well-managed listings (${TOP}%+ of nights booked) show what is achievable here with good photos, pricing and hosting; the others are shown for completeness. Open a listing to check its calendar and prices yourself.</p>
-          ${comps.length ? summary(p, comps) : ''}
-          ${comps.length ? `<div class="comps">${comps.map((c) => {
-            const u = p.units.find((x) => x.beds === c.beds) || mainUnit;
-            return `<article class="comp"><img src="${c.img}" alt="${esc(c.title)}" loading="lazy" />
-              <div class="body">${isTop(c) ? `<span class="badge">Well-managed · ${c.occ.toFixed(0)}% booked</span>` : ''}<h4>${esc(c.title)}</h4>
-                <div class="meta">${c.beds} bedroom${c.beds > 1 ? 's' : ''} · ${c.baths} bath${c.baths > 1 ? 's' : ''} · ${c.guests} guests${c.rating ? ` · <span class="star">★</span> ${c.rating.toFixed(1)} (${c.reviews} reviews)` : ''}${c.sea ? ' · sea view' : ''}</div>
-                <div class="cstats"><div class="first"><div class="l">Income / year</div><div class="v big">${fmt(c.revenue)} <small class="muted">MAD</small></div></div>
-                  <div><div class="l">Avg. nightly rate</div><div class="v">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</div></div>
-                  <div><div class="l">Occupancy</div><div class="v">${c.occ.toFixed(0)}%</div></div></div>
-                ${c.note ? `<div class="note">${esc(c.note)}${c.cleaning ? ` · cleaning fee ${fmt(c.cleaning)} MAD` : ''}</div>` : ''}
-                <div class="foot"><span class="ylabel">On the ${esc(u.label.split(' + ')[0])}: <b class="yield">${pct(c.revenue / price(u))}</b> gross</span>
-                  <a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">Open listing ↗</a></div></div></article>`;
-          }).join('')}</div>` : `<div class="empty">Comparable listings for ${esc(p.name)} are being added to this selection.</div>`}</div>
-        <div class="panel"><h3>Floor plans</h3><p class="desc">Click a plan to enlarge.</p><div class="plans">${p.plans.map((pl) => `<figure data-full="${pl.img}"><img src="${pl.img}" alt="${esc(pl.label)}" loading="lazy" /><figcaption>${esc(pl.label)}</figcaption></figure>`).join('')}</div></div>`;
-    });
-
-    // Costs
-    const C = D.costs, base = C.lines.reduce((s, l) => s + l[1], 0);
-    const costCard = (c) => `<div class="panel cost"><div class="tag">${esc(c.title)}</div><h4>${c.steps.length} steps</h4><ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-      ${C.lines.map(([l, v]) => `<div class="line"><span>${esc(l)}</span><span class="num">${v === 1.1 || v === 0.5 ? '±' : ''}${v}%</span></div>`).join('')}
-      <div class="line"><span>Agency fee</span><span class="num">${c.agency}%</span></div>
-      <div class="line total"><span>Total on top of the price</span><span class="num">±${(Math.round((base + c.agency) * 2) / 2).toString()}%</span></div></div>`;
-    $('[data-panel="costs"]').innerHTML = `<div class="grid2">${costCard(C.offplan)}${costCard(C.ready)}</div>`;
-
-    // Method
-    $('[data-panel="method"]').innerHTML = `<div class="panel"><h3>How to read the figures</h3><p class="desc">Holiday-rental results of real listings over the last 12 months (AirROI).</p>
-      <div class="defs"><div class="def"><b>Nightly rate</b><span>Average price paid per booked night.</span></div><div class="def"><b>Occupancy</b><span>Share of available nights that were booked.</span></div>
-      <div class="def"><b>Income / year</b><span>AirROI estimate of a full year of income for the listing.</span></div><div class="def"><b>Gross yield</b><span>Income per year ÷ purchase price, before costs.</span></div></div></div>
-      <div class="panel"><h3>How the comparables were chosen</h3><p class="desc" style="font-size:14px">Same street or within a few minutes’ walk, same number of bedrooms, active for a full year. Each card links to the live listing, so prices and calendars can be checked directly.</p></div>
-      <div class="panel"><h3>Well-managed listings</h3><p class="desc" style="font-size:14px">Listings booked on ${TOP}% or more of their nights. They are comparable apartments in the same streets; the difference with the rest is mostly pricing, photos, reviews and hosting. Their results show what is achievable here with good management. The median of all listings is always shown next to it.</p></div>
-      <div class="panel"><h3>Sources</h3><p class="desc" style="font-size:14px">Holiday rentals: AirROI (12 months). Projects, prices per m², plans and distances: AAFER Immobilier, December 2026. Estimates based on market data, not guaranteed.</p></div>`;
-
-    // Tabs
     const show = (id) => {
       if (!tabs.some(([t]) => t === id)) id = 'overview';
-      document.querySelectorAll('[data-panel]').forEach((s) => s.classList.toggle('hidden', s.dataset.panel !== id));
-      document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+      $$('[data-panel]').forEach((s) => s.classList.toggle('hidden', s.dataset.panel !== id));
+      $$('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
       if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
-      if (id === 'overview') initMap(P);
       window.scrollTo({ top: 0 });
+      if (id === 'overview') { initMap(P); drawOverview(P); }
+      const p = P.find((x) => x.key === id); if (p) drawProject(p);
+      if (id === 'costs') drawCosts();
     };
     $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) show(b.dataset.tab); });
     document.addEventListener('click', (e) => {
@@ -150,7 +109,253 @@
     });
     $('#lightbox').addEventListener('click', () => $('#lightbox').classList.add('hidden'));
     $('#printBtn').addEventListener('click', () => window.print());
+    initListing();
     show(location.hash.slice(1) || 'overview');
+  }
+
+  const kpi = (l, v, s, cls = '') => `<div class="kpi ${cls}"><div class="lbl">${l}</div><div class="val">${v}</div>${s ? `<div class="sub">${s}</div>` : ''}</div>`;
+
+  function renderOverview(P) {
+    $('[data-panel="overview"]').innerHTML = `<div class="grid3">${P.map((p) => {
+      const h = headline(p), u = unitFor(p), from = Math.min(...p.units.map(price));
+      const ppm = [...new Set(p.units.map((x) => x.ppm))].sort((a, b) => a - b);
+      const best = h ? (h.top || h.all) : null;
+      return `<article class="pcard" data-goto="${p.key}"><img src="${p.photo}" alt="${esc(p.name)}" loading="lazy" />
+        <div class="body"><div class="tag">${esc(p.position)}</div><h4>${esc(p.name)}</h4>
+        <div class="stats">
+          <div class="stat"><div class="l">From</div><div class="v">${k(from)}</div></div>
+          <div class="stat"><div class="l">Per m²</div><div class="v">${ppm.map((x) => k(x)).join('–')}</div></div>
+          <div class="stat"><div class="l">Income / yr</div><div class="v ok">${best ? k(best.rev) : '<small>soon</small>'}</div></div>
+          <div class="stat"><div class="l">Gross yield</div><div class="v acc">${best ? pct(best.rev / price(u)) : '<small>soon</small>'}</div></div>
+        </div><span class="more">${esc(p.status === 'Ready' ? 'Ready now' : 'Delivery ' + p.delivery)} · open →</span></div></article>`;
+    }).join('')}</div>
+    <div class="grid2"><div class="panel"><h3>Price per m²</h3><div class="chart" id="ovPpm" style="height:260px"></div></div>
+      <div class="panel"><h3>Gross yield <span class="hint">well-managed listings</span></h3><div class="chart" id="ovYield" style="height:260px"></div></div></div>
+    <div class="panel"><h3>Location</h3><div id="map"></div></div>
+    <div class="panel"><h3>All available apartments</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Per m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
+      ${P.flatMap((p) => p.units.map((u) => { const cs = pool(p).filter((c) => c.beds === u.beds), t = cs.filter(isTop), use = t.length ? t : cs;
+        return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${use.length ? pct(med(use.map((c) => c.revenue)) / price(u)) : '—'}</td></tr>`; })).join('')}
+      </tbody></table></div></div>`;
+  }
+  function drawOverview(P) {
+    const names = P.map((p) => p.name);
+    chart('ovPpm', { grid: { left: 80, right: 60, top: 10, bottom: 24 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+      xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: (v) => k(v) } }, yAxis: { type: 'category', data: names, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
+      series: [{ type: 'bar', barWidth: 22, data: P.map((p) => ({ value: med(p.units.map((u) => u.ppm)), itemStyle: { color: p.status === 'Ready' ? C.ok : C.sage, borderRadius: [0, 4, 4, 0] } })), label: { show: true, position: 'right', formatter: (d) => fmt(d.value), fontFamily: 'DM Mono', color: C.green } }] });
+    chart('ovYield', { grid: { left: 80, right: 60, top: 10, bottom: 24 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v) => (v == null ? 'data soon' : v.toFixed(1) + '%') },
+      xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: '{value}%' } }, yAxis: { type: 'category', data: names, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
+      series: [{ type: 'bar', barWidth: 22, data: P.map((p) => { const h = headline(p); const b = h && (h.top || h.all); return { value: b ? +(b.rev / price(unitFor(p)) * 100).toFixed(1) : null, itemStyle: { color: C.accent, borderRadius: [0, 4, 4, 0] } }; }),
+        label: { show: true, position: 'right', fontFamily: 'DM Mono', color: C.green, formatter: (d) => (d.value == null ? 'data soon' : d.value + '%') } }] });
+  }
+
+  const state = {};
+  function setBeds(p, beds) {
+    const st = state[p.key], us = unitsB(p, beds), h = sumB(p, beds), b = h ? (h.top || h.all) : null;
+    Object.assign(st, { beds, filter: 'all', unit: us.length ? us[0].i : -1, f: extras(compsB(p, beds)) || extras(compsOf(p)) || 1 });
+    if (b) { st.adr = Math.round(b.adr / 10) * 10; st.occ = Math.round(b.occ); }
+  }
+  function renderProject(p) {
+    if (!state[p.key]) { state[p.key] = { sort: 'revenue', metric: 'occ', adr: 0, occ: 0 }; setBeds(p, unitFor(p).beds); }
+    const el = $(`[data-panel="${p.key}"]`), st = state[p.key], beds = st.beds, h = sumB(p, beds), cs = h ? h.cs : [], us = unitsB(p, beds);
+    const u = st.unit >= 0 ? p.units[st.unit] : null, b = h ? (h.top || h.all) : null, types = bedsOf(p);
+    ['bar_', 'sc_', 'mo_'].forEach((pre) => { const c = charts[pre + p.key]; if (c) { c.dispose(); delete charts[pre + p.key]; } });
+    // one card per bedroom count: the side-by-side summary and the switch for everything below
+    const bedCards = types.length > 1 ? `<div class="bedc-row" data-beds>${types.map((n) => {
+      const hh = sumB(p, n), bb = hh.top || hh.all, uu = unitsB(p, n), from = uu.length ? Math.min(...uu.map((x) => price(x.u))) : null;
+      return `<button class="bedc" data-b="${n}" aria-pressed="${n === beds}"><div class="bt">${bedName(n)}<span>${hh.cs.length} listing${hh.cs.length > 1 ? 's' : ''}</span></div>
+        <div class="bv mono">${k(bb.rev)}<small> / yr</small></div>
+        <div class="bs"><span><i>Occ.</i><b class="mono">${Math.round(bb.occ)}%</b></span><span><i>Rate</i><b class="mono">${fmt(bb.adr)}</b></span><span><i>Yield</i><b class="mono acc">${from ? pct(bb.rev / from) : '—'}</b></span></div>
+        <div class="bf">${from ? `from ${k(from)} MAD` : `no ${n}-bed in this selection`}</div></button>`; }).join('')}</div>` : '';
+    const pfrom = us.length ? Math.min(...us.map((x) => price(x.u))) : null;
+    el.innerHTML = `
+      <div class="phead"><img src="${p.photo}" alt="${esc(p.name)}" />
+        <div><div class="tag">${esc(p.position)}</div><h2>${esc(p.name)}</h2>
+          <div class="chips facts">${p.facts.map(([l, v]) => `<span class="chip plain"><b>${esc(l)}</b> ${esc(v)}</span>`).join('')}</div>
+          <div class="chips walk">${p.walk.map(([l, m]) => `<span class="chip plain">${esc(l)} <span class="mono">${m}′</span></span>`).join('')}${p.car.map(([l, m]) => `<span class="chip plain car">${esc(l)} <span class="mono">${m}′ car</span></span>`).join('')}</div></div></div>
+      ${bedCards}
+      <div class="kpis">
+        ${kpi('Price from', pfrom ? k(pfrom) + '<small>MAD</small>' : '—', pfrom ? esc(us.length + ' apartment' + (us.length > 1 ? 's' : '')) : `no ${beds}-bed in this selection`)}
+        ${kpi('Per m²', us.length ? fmt(med(us.map((x) => x.u.ppm))) + '<small>MAD</small>' : '—', us.some((x) => x.u.areaNote) ? 'terrace at 50%' : '')}
+        ${kpi('Income / yr', b ? fmt(b.rev) + '<small>MAD</small>' : '—', b ? (h.top ? `well-managed · all: ${k(h.all.rev)}` : 'median') : 'listings soon', 'ok')}
+        ${kpi('Gross yield', b && pfrom ? pct(b.rev / pfrom) : '—', b && pfrom && h.top ? `all listings: ${pct(h.all.rev / pfrom)}` : '', 'acc')}
+        ${kpi('Occupancy', b ? Math.round(b.occ) + '%' : '—', b ? (h.top ? `all: ${Math.round(h.all.occ)}%` : '') : '')}
+        ${kpi('Listings', String(cs.length), h && h.top ? `${h.top.n} well-managed (${TOP}%+)` : '')}
+      </div>
+      ${cs.length ? `
+      <div class="grid2">
+        <div class="panel calc"><h3>Return calculator</h3>
+          ${us.length > 1 ? `<div class="seg" data-units>${us.map((x) => `<button data-u="${x.i}" aria-pressed="${x.i === st.unit}">${esc(x.u.label.split(' + ')[0] + (us.some((y) => y !== x && y.u.label === x.u.label) && x.u.floor ? ' · ' + x.u.floor : ''))}</button>`).join('')}</div>` : `<div class="unitlbl">${u ? `${esc(u.label)} · ${fmt(price(u))} MAD` : `No ${beds}-bed apartment in this selection: income only`}</div>`}
+          <div class="presets">${[['top', 'Well-managed'], ['best', 'Best listing']].filter(([kk]) => kk !== 'top' || h.top).map(([kk, l]) => `<button class="btn small" data-preset="${kk}">${l}</button>`).join('')}</div>
+          <label class="slider"><span>Nightly rate</span><input type="range" min="300" max="2000" step="1" data-k="adr" value="${st.adr}" /><b class="mono" data-out="adr"></b></label>
+          <label class="slider"><span>Occupancy</span><input type="range" min="10" max="95" step="1" data-k="occ" value="${st.occ}" /><b class="mono" data-out="occ"></b></label>
+          <div class="calcout"><div><div class="lbl">Income / yr</div><div class="big ok mono" data-out="inc"></div></div><div><div class="lbl">Gross yield</div><div class="big acc mono" data-out="yld"></div></div></div>
+          <div class="scale" data-scale></div>
+          <div class="calcnote">Income = rate × occupancy × 365 × <span class="mono" data-out="f"></span> <span title="Cleaning fees and extras, from these listings">ⓘ</span></div>
+        </div>
+        <div class="panel"><div class="ph"><h3>Income per listing${types.length > 1 ? ` <span class="hint">${beds} bed</span>` : ''}</h3>
+          <div class="ctrl"><div class="seg" data-filter><button data-f="all" aria-pressed="true">All</button>${h.top ? `<button data-f="top" aria-pressed="false">${TOP}%+</button>` : ''}${cs.some(hasSea) ? '<button data-f="sea" aria-pressed="false">Sea view</button>' : ''}</div>
+          <div class="seg" data-sort>${[['revenue', 'Income'], ['occ', 'Occ.'], ['adr', 'Rate']].map(([kk, l]) => `<button data-s="${kk}" aria-pressed="${st.sort === kk}">${l}</button>`).join('')}</div></div></div>
+          <div class="chart" id="bar_${p.key}" style="height:${Math.max(220, cs.length * 56 + 40)}px"></div>${viewCmp(cs)}</div>
+      </div>
+      <div class="grid2">
+        <div class="panel"><h3>Nightly rate × occupancy <span class="hint">bubble = income</span></h3><div class="chart" id="sc_${p.key}" style="height:320px"></div></div>
+        <div class="panel"><div class="ph"><h3>By month <span class="hint">approx.</span></h3>
+          <div class="seg" data-metric>${[['occ', 'Occupancy'], ['rev', 'Income'], ['adr', 'Rate']].map(([kk, l]) => `<button data-m="${kk}" aria-pressed="${st.metric === kk}">${l}</button>`).join('')}</div></div>
+          <div class="chart" id="mo_${p.key}" style="height:320px"></div></div>
+      </div>
+      <div class="panel"><h3>Listings</h3><div class="rows" data-rows></div></div>` : `<div class="empty">Comparable listings for ${esc(p.name)} are being added.</div>`}
+      <div class="panel"><h3>Floor plans</h3><div class="plans">${p.plans.map((pl) => `<figure data-full="${pl.img}"><img src="${pl.img}" alt="${esc(pl.label)}" loading="lazy" /><figcaption>${esc(pl.label)}</figcaption></figure>`).join('')}</div></div>`;
+    el.querySelector('[data-beds]')?.addEventListener('click', (e) => { const bt = e.target.closest('button[data-b]'); if (!bt || +bt.dataset.b === st.beds) return; setBeds(p, +bt.dataset.b); renderProject(p); drawProject(p); });
+    if (!cs.length) return;
+    // controls
+    const seg = (sel, attr, key) => el.querySelector(sel)?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st[key] = bt.dataset[attr]; $$(`${sel} button`, el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
+    seg('[data-filter]', 'f', 'filter'); seg('[data-sort]', 's', 'sort'); seg('[data-metric]', 'm', 'metric');
+    el.querySelector('[data-units]')?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st.unit = +bt.dataset.u; $$('[data-units] button', el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
+    el.querySelector('.presets').addEventListener('click', (e) => {
+      const bt = e.target.closest('[data-preset]'); if (!bt) return;
+      const pick = bt.dataset.preset === 'top' ? stats(cs.filter(isTop)) : (() => { const c = cs.slice().sort((a, b2) => b2.revenue - a.revenue)[0]; return { adr: c.adr, occ: c.occ }; })();
+      st.adr = Math.round(pick.adr); st.occ = Math.round(pick.occ); $('[data-k="adr"]', el).value = st.adr; $('[data-k="occ"]', el).value = st.occ; drawProject(p);
+    });
+    $$('input[type=range]', el).forEach((r) => r.addEventListener('input', () => { st[r.dataset.k] = +r.value; drawProject(p, true); }));
+  }
+
+  function drawProject(p, calcOnly) {
+    const el = $(`[data-panel="${p.key}"]`), st = state[p.key], all = compsB(p, st.beds);
+    if (!all.length) return;
+    const u = st.unit >= 0 ? p.units[st.unit] : null, pr = u ? price(u) : null;
+    const inc = st.adr * (st.occ / 100) * 365 * st.f;
+    $('[data-out="adr"]', el).textContent = fmt(st.adr) + ' MAD'; $('[data-out="occ"]', el).textContent = st.occ + '%';
+    $('[data-out="inc"]', el).textContent = fmt(inc) + ' MAD'; $('[data-out="f"]', el).textContent = st.f.toFixed(2); $('[data-out="yld"]', el).textContent = pr ? pct(inc / pr) : '—';
+    // yield scale: each listing's income on this apartment vs the scenario
+    if (pr) {
+      const ys = all.map((c) => ({ s: c.short || c.title, y: c.revenue / pr, top: isTop(c) }));
+      const maxY = Math.max(0.16, ...ys.map((x) => x.y), inc / pr) * 1.05;
+      $('[data-scale]', el).innerHTML = `<div class="track">${ys.map((x) => `<span class="pin ${x.top ? 'top' : ''}" style="left:${x.y / maxY * 100}%" title="${esc(x.s)}: ${pct(x.y)}"></span>`).join('')}<span class="pin me" style="left:${inc / pr / maxY * 100}%"></span></div>
+      <div class="scalelbl"><span>0%</span><span>● listings · <b style="color:${C.accent}">◆</b> you</span><span>${pct(maxY, 0)}</span></div>`;
+    } else $('[data-scale]', el).innerHTML = '';
+    const sc = charts['sc_' + p.key];
+    if (calcOnly && sc) { sc.setOption({ series: [{}, { data: [[st.adr, st.occ, inc]] }] }); const bc = charts['bar_' + p.key]; if (bc && st.sort === 'revenue') bc.setOption({ series: [{ markLine: markLine(inc) }] }); return; }
+    // bar chart
+    let cs = all.filter((c) => st.filter === 'all' || (st.filter === 'top' ? isTop(c) : hasSea(c))).sort((a, b) => b[st.sort] - a[st.sort]);
+    const val = (c) => (st.sort === 'revenue' ? c.revenue : st.sort === 'occ' ? c.occ : c.adr);
+    const bc = chart('bar_' + p.key, { grid: { left: 104, right: 56, top: 26, bottom: 24 }, tooltip: { ...tip, formatter: (d) => { const c = cs[cs.length - 1 - d.dataIndex]; return `<b>${esc(c.title)}</b><br>${fmt(c.revenue)} MAD / yr · ${c.occ.toFixed(0)}% · ${fmt(c.adr)} MAD / night`; } },
+      xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: (v) => (st.sort === 'occ' ? v + '%' : k(v)) }, max: st.sort === 'occ' ? 100 : null },
+      yAxis: { type: 'category', data: cs.map((c) => c.short || c.title).reverse(), ...axisCommon, axisLabel: { color: C.green, fontSize: 12.5 } },
+      series: [{ type: 'bar', barWidth: 20, data: cs.slice().reverse().map((c) => ({ value: val(c), itemStyle: { color: isTop(c) ? C.ok : C.sage, borderRadius: [0, 4, 4, 0] } })),
+        label: { show: true, position: 'right', fontFamily: 'DM Mono', color: C.green, formatter: (d) => (st.sort === 'occ' ? d.value.toFixed(0) + '%' : st.sort === 'revenue' ? k(d.value) : fmt(d.value)) },
+        markLine: st.sort === 'revenue' ? markLine(inc) : undefined }] });
+    bc && bc.off('click'); bc && bc.on('click', (d) => { const c = cs[cs.length - 1 - d.dataIndex]; const r = $(`[data-row="${c.rank}"]`, el); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1200); } });
+    // scatter
+    const maxRev = Math.max(...all.map((c) => c.revenue));
+    const adrs = all.map((c) => c.adr), xLo = Math.min(...adrs) * 0.75, xHi = Math.max(...adrs) * 1.25;
+    chart('sc_' + p.key, { grid: { left: 50, right: 24, top: 16, bottom: 40 }, tooltip: { ...tip, formatter: (d) => d.seriesIndex === 1 ? `Your scenario<br>${fmt(d.value[0])} MAD · ${d.value[1]}% → ${fmt(d.value[2])} MAD / yr` : `<b>${esc(d.data.name)}</b><br>${fmt(d.value[0])} MAD / night · ${d.value[1].toFixed(0)}%<br>${fmt(d.value[2])} MAD / yr` },
+      xAxis: { type: 'value', name: 'MAD / night', nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisCommon, min: (v) => Math.max(0, Math.floor(Math.min(v.min, xLo) / 100) * 100), max: (v) => Math.ceil(Math.max(v.max, xHi) / 100) * 100 },
+      yAxis: { type: 'value', min: 0, max: 100, ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: '{value}%' } },
+      series: [{ type: 'scatter', data: all.map((c) => ({ name: c.short || c.title, value: [c.adr, c.occ, c.revenue], itemStyle: { color: isTop(c) ? C.ok : C.sage, opacity: 0.9 } })), symbolSize: (v) => 16 + 34 * Math.sqrt(v[2] / maxRev),
+        label: { show: true, position: 'top', formatter: (d) => { const sv = all.find((c) => (c.short || c.title) === d.name)?.sea; return d.name + ({ full: ' · sea view', partial: ' · partial sea', none: ' · no sea view' }[sv] || ''); }, color: C.green, fontSize: 11 },
+        markArea: { silent: true, itemStyle: { color: 'rgba(47,95,42,0.06)' }, data: [[{ yAxis: TOP }, { yAxis: 100 }]], label: { show: true, position: 'insideTopLeft', formatter: `${TOP}%+ booked`, color: C.ok, fontSize: 11 } } },
+        { type: 'scatter', symbol: 'diamond', symbolSize: 16, itemStyle: { color: C.accent }, data: [[st.adr, st.occ, inc]], z: 5 }] });
+    // monthly
+    const withM = all.filter((c) => c.monthly);
+    const mk = st.metric, mlab = { occ: (v) => v + '%', rev: (v) => k(v), adr: (v) => fmt(v) }[mk];
+    chart('mo_' + p.key, { color: C.line, grid: { left: 50, right: 16, top: 34, bottom: 28 }, tooltip: { ...tip, trigger: 'axis', valueFormatter: (v) => (v == null ? '—' : mk === 'occ' ? v + '%' : fmt(v) + ' MAD') },
+      legend: { top: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 4, textStyle: { color: C.green, fontSize: 11.5 } },
+      xAxis: { type: 'category', data: D.months, ...axisCommon, boundaryGap: false }, yAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: mlab }, max: mk === 'occ' ? 100 : null },
+      series: withM.map((c) => ({ name: c.short || c.title, type: 'line', smooth: true, symbol: 'circle', symbolSize: 5, lineStyle: { width: 2.5 }, data: c.monthly[mk] })) });
+    // rows
+    const mx = { rev: Math.max(...all.map((c) => c.revenue)), adr: Math.max(...all.map((c) => c.adr)) };
+    const rowsCs = cs.slice().sort((a, b) => rk(p, a) - rk(p, b));
+    $('[data-rows]', el).innerHTML = rowsCs.map((c) => `<div class="row" data-row="${c.rank}" tabindex="0"><div class="th"><img src="${c.img}" alt="" /><span class="pc">${c.gallery && c.gallery.n > 1 ? c.gallery.n + ' photos' : 'details'}</span></div>
+      <div class="rt"><div class="rname">${esc(c.title)}</div><div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}${isTop(c) ? ' · <span class="badge">well-managed</span>' : ''}${SEA[c.sea] ? ' · ' + seaBadge(c) : ''}</div>${c.note ? `<div class="rnote">${esc(c.note)}</div>` : ''}</div>
+      <div class="ms"><div class="m"><span>Income</span><b class="mono ok">${k(c.revenue)}</b><i style="width:${c.revenue / mx.rev * 100}%" class="okb"></i></div>
+      <div class="m"><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b><i style="width:${c.occ}%"></i></div>
+      <div class="m"><span>Rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b><i style="width:${c.adr / mx.adr * 100}%" class="gb"></i></div>
+      <div class="m y"><span>Yield</span><b class="mono acc">${pr ? pct(c.revenue / pr) : '—'}</b></div></div>
+      ${c.url ? `<a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">Airbnb ↗</a>` : '<span></span>'}</div>`).join('');
+    const rowsEl = $('[data-rows]', el), pick = (e) => { if (e.target.closest('a')) return; const r = e.target.closest('[data-row]'); if (r) openListing(p, all.find((c) => String(c.rank) === r.dataset.row), pr); };
+    rowsEl.onclick = pick; rowsEl.onkeydown = (e) => { if (e.key === 'Enter') pick(e); };
+  }
+  // ---------- listing detail ----------
+  let LM = null, LI = { imgs: [], i: 0 };
+  const showImg = (i) => {
+    const n = LI.imgs.length; if (!n) return; LI.i = (i + n) % n;
+    $('#listing .lmain img').src = LI.imgs[LI.i]; $('#listing .lcount').textContent = n > 1 ? `${LI.i + 1} / ${n}` : '';
+    $$('#listing .lthumbs img').forEach((t, j) => t.classList.toggle('on', j === LI.i));
+    $('#listing .lthumbs img.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+  async function openListing(p, c, pr) {
+    if (!c) return;
+    const box = $('#listing'), info = $('#listing .linfo');
+    LI = { imgs: [c.img], i: 0 }; $('#listing .lthumbs').innerHTML = ''; $('#listing').classList.toggle('one', true); showImg(0);
+    const d = c.lat && c.lon ? 1 : null;
+    info.innerHTML = `<div class="tag">${esc(p.name)} · comparable listing</div><h3>${esc(c.title)}</h3>
+      <div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}</div>
+      <div class="lbadges">${isTop(c) ? '<span class="badge">well-managed</span>' : ''}${seaBadge(c)}</div>
+      ${c.note ? `<p class="rnote">${esc(c.note)}</p>` : ''}
+      <div class="lnums"><div><span>Income / yr</span><b class="mono ok">${fmt(c.revenue)}</b></div><div><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b></div>
+        <div><span>Nightly rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b></div><div><span>Gross yield</span><b class="mono acc">${pr ? pct(c.revenue / pr) : '—'}</b></div></div>
+      ${d != null ? `<div id="lmap"></div><div class="ldist"><span class="dot-area"></span> Approximate area, as Airbnb shows it before booking</div>` : ''}
+      ${c.url ? `<a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">View on Airbnb ↗</a>` : ''}`;
+    box.classList.remove('hidden'); document.body.classList.add('noscroll'); $('#listing .lclose').focus();
+    if (LM) { LM.remove(); LM = null; }
+    if (d != null && window.maplibregl) {
+      LM = new maplibregl.Map({ container: 'lmap', attributionControl: false, cooperativeGestures: true,
+        style: { version: 8, sources: { esri: { type: 'raster', tileSize: 256, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'] } }, layers: [{ id: 'esri', type: 'raster', source: 'esri' }] },
+        bounds: [[Math.min(p.lon, c.lon) - 0.003, Math.min(p.lat, c.lat) - 0.0025], [Math.max(p.lon, c.lon) + 0.003, Math.max(p.lat, c.lat) + 0.0025]], fitBoundsOptions: { padding: 30, maxZoom: 16 } });
+      LM.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Esri, © OpenStreetMap contributors' }));
+      const pm = document.createElement('div'); pm.className = 'mk'; pm.textContent = p.name; new maplibregl.Marker({ element: pm }).setLngLat([p.lon, p.lat]).addTo(LM);
+      const R = 200, ring = Array.from({ length: 49 }, (_, i) => { const t = (i / 48) * 2 * Math.PI; return [c.lon + (R * Math.cos(t)) / (111320 * Math.cos(c.lat * Math.PI / 180)), c.lat + (R * Math.sin(t)) / 110540]; });
+      LM.on('load', () => {
+        LM.addSource('area', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+        LM.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#2f5f2a', 'fill-opacity': 0.18 } });
+        LM.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': '#2f5f2a', 'line-width': 1.5 } });
+      });
+    }
+    const imgs = await loadGallery(c);
+    if ($('#listing').classList.contains('hidden')) return;
+    LI.imgs = imgs.length ? imgs : [c.img]; $('#listing').classList.toggle('one', LI.imgs.length < 2);
+    $('#listing .lthumbs').innerHTML = LI.imgs.length > 1 ? LI.imgs.map((s2, j) => `<img src="${s2}" alt="" data-j="${j}" />`).join('') : '';
+    showImg(0);
+  }
+  function closeListing() { $('#listing').classList.add('hidden'); document.body.classList.remove('noscroll'); if (LM) { LM.remove(); LM = null; } }
+  function initListing() {
+    const box = $('#listing');
+    box.addEventListener('click', (e) => {
+      if (e.target === box || e.target.closest('.lclose')) return closeListing();
+      if (e.target.closest('.lnav.prev')) return showImg(LI.i - 1);
+      if (e.target.closest('.lnav.next') || e.target.closest('.lmain img')) return showImg(LI.i + 1);
+      const t = e.target.closest('.lthumbs img'); if (t) showImg(+t.dataset.j);
+    });
+    addEventListener('keydown', (e) => { if (box.classList.contains('hidden')) return; if (e.key === 'Escape') closeListing(); if (e.key === 'ArrowLeft') showImg(LI.i - 1); if (e.key === 'ArrowRight') showImg(LI.i + 1); });
+    let x0 = null; const m = $('#listing .lmain');
+    m.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    m.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) showImg(LI.i + (dx < 0 ? 1 : -1)); x0 = null; });
+  }
+
+  const markLine = (inc) => ({ symbol: 'none', silent: true, lineStyle: { color: C.accent, type: 'dashed', width: 1.5 }, label: { formatter: 'you: ' + k(inc), color: C.accent, fontFamily: 'DM Mono', fontSize: 11 }, data: [{ xAxis: inc }] });
+
+  function renderCosts() {
+    const X = D.costs, base = X.lines.reduce((s, l) => s + l[1], 0);
+    const card = (c, id) => `<div class="panel cost"><div class="tag">${esc(c.title)}</div><div class="big acc mono">±${(Math.round((base + c.agency) * 2) / 2)}%</div><div class="lbl">on top of the price</div>
+      <div class="chart" id="${id}" style="height:120px"></div><ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>`;
+    $('[data-panel="costs"]').innerHTML = `<div class="grid2">${card(X.offplan, 'costOff')}${card(X.ready, 'costReady')}</div>`;
+  }
+  function drawCosts() {
+    const X = D.costs;
+    [['costOff', X.offplan], ['costReady', X.ready]].forEach(([id, c]) => {
+      const parts = [...X.lines, ['Agency fee', c.agency]];
+      chart(id, { color: [C.green, C.mid, C.gold, C.sage, C.accent], tooltip: { ...tip, formatter: (d) => `${d.seriesName}: ${d.value}%` }, legend: { bottom: 0, textStyle: { fontSize: 11, color: C.muted }, itemWidth: 10, itemHeight: 10 },
+        grid: { left: 0, right: 0, top: 10, bottom: 40 }, xAxis: { type: 'value', show: false, max: 10 }, yAxis: { type: 'category', show: false, data: [''] },
+        series: parts.map(([n, v]) => ({ name: n, type: 'bar', stack: 's', barWidth: 26, data: [v], label: { show: v >= 1, formatter: v + '%', color: '#fff', fontFamily: 'DM Mono', fontSize: 11 } })) });
+    });
+  }
+  function renderMethod() {
+    $('[data-panel="method"]').innerHTML = `<div class="defs">
+      <div class="def"><b>Nightly rate</b><span>Average price per booked night.</span></div><div class="def"><b>Occupancy</b><span>Share of nights booked.</span></div>
+      <div class="def"><b>Income / yr</b><span>AirROI estimate for a full year.</span></div><div class="def"><b>Gross yield</b><span>Income ÷ price, before costs.</span></div>
+      <div class="def"><b>Well-managed</b><span>Listings booked ${TOP}%+ of nights.</span></div><div class="def"><b>By month</b><span>Dec 2025 – Nov 2026, read from AirROI charts (approx.).</span></div>
+      <div class="def"><b>Comparables</b><span>Same street or a few minutes’ walk, same bedrooms, active 12 months.</span></div><div class="def"><b>Sources</b><span>AirROI · AAFER Immobilier, Dec 2026. Not guaranteed.</span></div></div>`;
   }
 
   let mapDone = false;
@@ -164,11 +369,7 @@
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Esri, © OpenStreetMap contributors' }));
-    P.forEach((p) => {
-      const el = document.createElement('div'); el.className = 'mk'; el.textContent = p.name;
-      new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
-      (p.comps || []).filter((c) => c.lat).forEach((c) => { const e2 = document.createElement('div'); e2.className = 'mk comp'; e2.textContent = k(c.revenue); new maplibregl.Marker({ element: e2 }).setLngLat([c.lon, c.lat]).addTo(map); });
-    });
+    P.forEach((p) => { const el = document.createElement('div'); el.className = 'mk'; el.textContent = p.name; new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map); });
   }
 
   // ---------- gate ----------
@@ -180,10 +381,10 @@
     catch { err.textContent = 'This selection could not be found.'; $('#gateForm button').disabled = true; return; }
     const open = async (code, silent) => {
       try {
-        const D = await decrypt(env, code);
+        KEY = await deriveKey(env, code); D = await openEnv(KEY, env);
         try { sessionStorage.setItem(STORE, code); } catch { /* private mode */ }
-        $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden'); render(D);
-      } catch { if (!silent) err.textContent = 'That access code is not correct.'; }
+        $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden'); render();
+      } catch (e) { if (!silent) err.textContent = 'That access code is not correct.'; if (D) console.error(e); }
     };
     let saved = null; try { saved = sessionStorage.getItem(STORE); } catch { /* */ }
     if (saved) await open(saved, true);
