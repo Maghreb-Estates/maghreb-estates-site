@@ -8,7 +8,10 @@
 // wordt versleuteld (PBKDF2-SHA256 + AES-256-GCM). Alleen het versleutelde bestand komt in
 // public/selection/data/<id>.json; zonder code is er niets van de inhoud te lezen.
 // Zet de bronmap (met klantnaam en cijfers) dus nooit in deze repository.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+//
+// Een listing met "gallery": ["img/...", ...] krijgt een eigen versleuteld bestand in
+// public/selection/data/<id>/, dat de pagina pas ophaalt als iemand die listing opent.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { randomBytes, pbkdf2Sync, createCipheriv } from 'node:crypto';
 import path from 'node:path';
 
@@ -34,12 +37,30 @@ const inline = (v) => {
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, inline(x)]));
   return v;
 };
-const payload = Buffer.from(JSON.stringify(inline(data)), 'utf8');
-
-const salt = randomBytes(16), iv = randomBytes(12);
+const salt = randomBytes(16);
 const key = pbkdf2Sync(norm(code), salt, ITER, 32, 'sha256');
-const c = createCipheriv('aes-256-gcm', key, iv);
-const ct = Buffer.concat([c.update(payload), c.final(), c.getAuthTag()]);
-const out = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'public', 'selection', 'data', `${id.toLowerCase()}.json`);
-writeFileSync(out, JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iter: ITER, salt: salt.toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64') }));
-console.log(`Geschreven: ${out} (${(ct.length / 1024).toFixed(0)} KB, waarvan afbeeldingen ${(bytes / 1024).toFixed(0)} KB)`);
+const enc = (buf) => {
+  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key, iv);
+  return { iv: iv.toString('base64'), ct: Buffer.concat([c.update(buf), c.final(), c.getAuthTag()]).toString('base64') };
+};
+const dataDir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'public', 'selection', 'data');
+const sel = id.toLowerCase(), gDir = path.join(dataDir, sel);
+rmSync(gDir, { recursive: true, force: true });
+
+// photo galleries: one encrypted file per listing, same key as the selection itself
+let gi = 0, gBytes = 0;
+for (const p of data.projects || []) for (const c of p.comps || []) {
+  if (!Array.isArray(c.gallery) || !c.gallery.length) continue;
+  const before = bytes, imgs = inline(c.gallery); gBytes += bytes - before; bytes = before;
+  mkdirSync(gDir, { recursive: true });
+  const file = `g${++gi}.json`;
+  writeFileSync(path.join(gDir, file), JSON.stringify({ v: 1, ...enc(Buffer.from(JSON.stringify(imgs), 'utf8')) }));
+  c.gallery = { file: `${sel}/${file}`, n: imgs.length };
+}
+
+const payload = Buffer.from(JSON.stringify(inline(data)), 'utf8');
+const main = enc(payload);
+const out = path.join(dataDir, `${sel}.json`);
+writeFileSync(out, JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iter: ITER, salt: salt.toString('base64'), ...main }));
+console.log(`Geschreven: ${out} (${(main.ct.length * 0.75 / 1024).toFixed(0)} KB, waarvan afbeeldingen ${(bytes / 1024).toFixed(0)} KB)`);
+if (gi) console.log(`Galerijen: ${gi} bestanden in ${gDir} (${(gBytes / 1024).toFixed(0)} KB aan foto's)`);

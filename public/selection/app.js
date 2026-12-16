@@ -16,13 +16,21 @@
   const STORE = 'sel_' + sid;
   const C = { green: '#1C2E1D', mid: '#34522e', ok: '#2f5f2a', sage: '#A9B5A3', accent: '#C4622D', gold: '#C9A84C', muted: '#55685a', border: '#d8d1c4', line: ['#2f5f2a', '#C4622D', '#C9A84C', '#6b7fa8', '#8a9a8a', '#9b3b1c'] };
 
-  async function decrypt(env, code) {
-    const enc = new TextEncoder();
-    const base = await crypto.subtle.importKey('raw', enc.encode(norm(code)), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(env.salt), iterations: env.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  async function deriveKey(env, code) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(code)), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(env.salt), iterations: env.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  }
+  async function openEnv(key, env) {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(env.iv) }, key, b64(env.ct));
     return JSON.parse(new TextDecoder().decode(pt));
   }
+  let KEY = null;
+  // a listing's photos live in their own encrypted file, fetched the first time it is opened
+  const gCache = {};
+  const loadGallery = (c) => {
+    const g = c.gallery; if (!g || !g.file) return Promise.resolve([c.img]);
+    return (gCache[g.file] ||= fetch('data/' + g.file).then((r) => r.json()).then((env) => openEnv(KEY, env)).catch(() => [c.img]));
+  };
 
   let D, TOP = 70;
   const price = (u) => u.m2 * u.ppm;
@@ -96,6 +104,7 @@
     });
     $('#lightbox').addEventListener('click', () => $('#lightbox').classList.add('hidden'));
     $('#printBtn').addEventListener('click', () => window.print());
+    initListing();
     show(location.hash.slice(1) || 'overview');
   }
 
@@ -251,14 +260,70 @@
       series: withM.map((c) => ({ name: c.short || c.title, type: 'line', smooth: true, symbol: 'circle', symbolSize: 5, lineStyle: { width: 2.5 }, data: c.monthly[mk] })) });
     // rows
     const mx = { rev: Math.max(...all.map((c) => c.revenue)), adr: Math.max(...all.map((c) => c.adr)) };
-    $('[data-rows]', el).innerHTML = cs.map((c) => `<div class="row" data-row="${c.rank}"><img src="${c.img}" alt="" />
+    const rowsCs = cs.slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
+    $('[data-rows]', el).innerHTML = rowsCs.map((c) => `<div class="row" data-row="${c.rank}" tabindex="0"><div class="th"><img src="${c.img}" alt="" /><span class="pc">${c.gallery && c.gallery.n > 1 ? c.gallery.n + ' photos' : 'details'}</span></div>
       <div class="rt"><div class="rname">${esc(c.title)}</div><div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}${isTop(c) ? ' · <span class="badge">well-managed</span>' : ''}${c.sea ? ` · <span class="badge sea">${c.sea === 'partial' ? 'partial sea view' : 'sea view'}</span>` : ''}</div>${c.note ? `<div class="rnote">${esc(c.note)}</div>` : ''}</div>
       <div class="ms"><div class="m"><span>Income</span><b class="mono ok">${k(c.revenue)}</b><i style="width:${c.revenue / mx.rev * 100}%" class="okb"></i></div>
       <div class="m"><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b><i style="width:${c.occ}%"></i></div>
       <div class="m"><span>Rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b><i style="width:${c.adr / mx.adr * 100}%" class="gb"></i></div>
       <div class="m y"><span>Yield</span><b class="mono acc">${pr ? pct(c.revenue / pr) : '—'}</b></div></div>
       ${c.url ? `<a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">Airbnb ↗</a>` : '<span></span>'}</div>`).join('');
+    const rowsEl = $('[data-rows]', el), pick = (e) => { if (e.target.closest('a')) return; const r = e.target.closest('[data-row]'); if (r) openListing(p, all.find((c) => String(c.rank) === r.dataset.row), pr); };
+    rowsEl.onclick = pick; rowsEl.onkeydown = (e) => { if (e.key === 'Enter') pick(e); };
   }
+  // ---------- listing detail ----------
+  const distM = (a, b) => { const R = 6371000, r = Math.PI / 180, dl = (b[1] - a[1]) * r, dn = (b[0] - a[0]) * r; const h = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  let LM = null, LI = { imgs: [], i: 0 };
+  const showImg = (i) => {
+    const n = LI.imgs.length; if (!n) return; LI.i = (i + n) % n;
+    $('#listing .lmain img').src = LI.imgs[LI.i]; $('#listing .lcount').textContent = n > 1 ? `${LI.i + 1} / ${n}` : '';
+    $$('#listing .lthumbs img').forEach((t, j) => t.classList.toggle('on', j === LI.i));
+    $('#listing .lthumbs img.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+  async function openListing(p, c, pr) {
+    if (!c) return;
+    const box = $('#listing'), info = $('#listing .linfo');
+    LI = { imgs: [c.img], i: 0 }; $('#listing .lthumbs').innerHTML = ''; $('#listing').classList.toggle('one', true); showImg(0);
+    const d = c.lat && c.lon ? distM([p.lon, p.lat], [c.lon, c.lat]) : null;
+    info.innerHTML = `<div class="tag">${esc(p.name)} · comparable listing</div><h3>${esc(c.title)}</h3>
+      <div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}</div>
+      <div class="lbadges">${isTop(c) ? '<span class="badge">well-managed</span>' : ''}${c.sea ? `<span class="badge sea">${c.sea === 'partial' ? 'partial sea view' : 'sea view'}</span>` : ''}</div>
+      ${c.note ? `<p class="rnote">${esc(c.note)}</p>` : ''}
+      <div class="lnums"><div><span>Income / yr</span><b class="mono ok">${fmt(c.revenue)}</b></div><div><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b></div>
+        <div><span>Nightly rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b></div><div><span>Gross yield</span><b class="mono acc">${pr ? pct(c.revenue / pr) : '—'}</b></div></div>
+      ${d != null ? `<div id="lmap"></div><div class="ldist">≈ ${d < 1000 ? Math.max(50, Math.round(d / 50) * 50) + ' m' : (d / 1000).toFixed(1) + ' km'} from ${esc(p.name)} · listing location is approximate</div>` : ''}
+      ${c.url ? `<a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">View on Airbnb ↗</a>` : ''}`;
+    box.classList.remove('hidden'); document.body.classList.add('noscroll'); $('#listing .lclose').focus();
+    if (LM) { LM.remove(); LM = null; }
+    if (d != null && window.maplibregl) {
+      LM = new maplibregl.Map({ container: 'lmap', attributionControl: false, cooperativeGestures: true,
+        style: { version: 8, sources: { esri: { type: 'raster', tileSize: 256, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'] } }, layers: [{ id: 'esri', type: 'raster', source: 'esri' }] },
+        bounds: [[Math.min(p.lon, c.lon), Math.min(p.lat, c.lat)], [Math.max(p.lon, c.lon), Math.max(p.lat, c.lat)]], fitBoundsOptions: { padding: 60, maxZoom: 16 } });
+      LM.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Esri, © OpenStreetMap contributors' }));
+      const pm = document.createElement('div'); pm.className = 'mk'; pm.textContent = p.name; new maplibregl.Marker({ element: pm }).setLngLat([p.lon, p.lat]).addTo(LM);
+      const cm = document.createElement('div'); cm.className = 'mk-area'; new maplibregl.Marker({ element: cm }).setLngLat([c.lon, c.lat]).addTo(LM);
+    }
+    const imgs = await loadGallery(c);
+    if ($('#listing').classList.contains('hidden')) return;
+    LI.imgs = imgs.length ? imgs : [c.img]; $('#listing').classList.toggle('one', LI.imgs.length < 2);
+    $('#listing .lthumbs').innerHTML = LI.imgs.length > 1 ? LI.imgs.map((s2, j) => `<img src="${s2}" alt="" data-j="${j}" />`).join('') : '';
+    showImg(0);
+  }
+  function closeListing() { $('#listing').classList.add('hidden'); document.body.classList.remove('noscroll'); if (LM) { LM.remove(); LM = null; } }
+  function initListing() {
+    const box = $('#listing');
+    box.addEventListener('click', (e) => {
+      if (e.target === box || e.target.closest('.lclose')) return closeListing();
+      if (e.target.closest('.lnav.prev')) return showImg(LI.i - 1);
+      if (e.target.closest('.lnav.next') || e.target.closest('.lmain img')) return showImg(LI.i + 1);
+      const t = e.target.closest('.lthumbs img'); if (t) showImg(+t.dataset.j);
+    });
+    addEventListener('keydown', (e) => { if (box.classList.contains('hidden')) return; if (e.key === 'Escape') closeListing(); if (e.key === 'ArrowLeft') showImg(LI.i - 1); if (e.key === 'ArrowRight') showImg(LI.i + 1); });
+    let x0 = null; const m = $('#listing .lmain');
+    m.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    m.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) showImg(LI.i + (dx < 0 ? 1 : -1)); x0 = null; });
+  }
+
   const markLine = (inc) => ({ symbol: 'none', silent: true, lineStyle: { color: C.accent, type: 'dashed', width: 1.5 }, label: { formatter: 'you: ' + k(inc), color: C.accent, fontFamily: 'DM Mono', fontSize: 11 }, data: [{ xAxis: inc }] });
 
   function renderCosts() {
@@ -307,7 +372,7 @@
     catch { err.textContent = 'This selection could not be found.'; $('#gateForm button').disabled = true; return; }
     const open = async (code, silent) => {
       try {
-        D = await decrypt(env, code);
+        KEY = await deriveKey(env, code); D = await openEnv(KEY, env);
         try { sessionStorage.setItem(STORE, code); } catch { /* private mode */ }
         $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden'); render();
       } catch (e) { if (!silent) err.textContent = 'That access code is not correct.'; if (D) console.error(e); }
