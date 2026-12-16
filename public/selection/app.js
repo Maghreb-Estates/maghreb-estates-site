@@ -82,8 +82,8 @@
     }).join('')}</div>
     <div class="panel"><h3>Where they are</h3><p class="desc">The three selected projects${P.some((p) => (p.comps || []).some((c) => c.lat)) ? ' and the comparable rentals' : ''}.</p><div id="map"></div></div>
     <div class="panel"><h3>All available apartments</h3><p class="desc">Gross yield = income of comparable holiday rentals (same number of bedrooms) ÷ price, before costs. Main figure: well-managed listings (${TOP}%+ of nights booked), median with range in brackets; below it, the median of all listings.</p>
-      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th>View</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
-      ${P.flatMap((p) => p.units.map((u) => `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td>${esc(u.view)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`)).join('')}
+      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
+      ${P.flatMap((p) => p.units.map((u) => `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`)).join('')}
       </tbody></table></div></div>`;
 
     // Project tabs
@@ -98,8 +98,8 @@
           <div><h5>By car</h5><ul>${p.car.map(([l, m]) => `<li><span>${esc(l)}</span><span class="m">${m} min</span></li>`).join('')}</ul></div></div>
           <ul class="bullets">${p.building.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div></div>
         <div class="panel"><h3>Available apartments</h3>${p.units.some((u) => u.areaNote) ? `<p class="desc">${esc(p.units.find((u) => u.areaNote).areaNote)}</p>` : '<p class="desc">Prices as quoted by the developer.</p>'}
-          <div class="tbl-wrap"><table><thead><tr><th>Apartment</th><th>Floor</th><th>View</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
-          ${p.units.map((u) => `<tr><td class="pname">${esc(u.label)}</td><td>${esc(u.floor)}</td><td>${esc(u.view)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`).join('')}
+          <div class="tbl-wrap"><table><thead><tr><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Price / m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
+          ${p.units.map((u) => `<tr><td class="pname">${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${yieldTxt(p, u)}</td></tr>`).join('')}
           </tbody></table></div></div>
         <div class="panel"><h3>Comparable holiday rentals</h3><p class="desc">Real listings near ${esc(p.name)}, with their last 12 months on AirROI. Well-managed listings (${TOP}%+ of nights booked) show what is achievable here with good photos, pricing and hosting; the others are shown for completeness. Open a listing to check its calendar and prices yourself.</p>
           ${comps.length ? summary(p, comps) : ''}
