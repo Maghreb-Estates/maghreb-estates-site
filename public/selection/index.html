@@ -246,19 +246,21 @@
     #listing .lnums div { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; }
     #listing .lnums span { font-size: 11px; color: var(--muted); } #listing .lnums b { font-size: 19px; font-weight: 500; }
     #lmap { height: 200px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: #eceae4; }
-    .mk-area { width: 46px; height: 46px; border-radius: 50%; background: rgba(47,95,42,.22); border: 2px solid var(--ok); }
+    .dot-area { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: rgba(47,95,42,.25); border: 1.5px solid var(--ok); vertical-align: -1px; margin-right: 4px; }
     .ldist { font-size: 12px; color: var(--muted); margin-top: -4px; }
     #listing .linfo .btn.accent { align-self: flex-start; }
     .rmeta, .rnote { font-size: 12px; color: var(--muted); }
     .badge { display: inline-block; background: var(--ok-bg); color: var(--ok); font: 500 10.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 1px 7px; border-radius: 99px; }
     .badge.sea { background: #e3ecf6; color: #2a5a8a; }
-    .vcmp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 12px; }
-    .vcmp .vt { grid-column: 1 / -1; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .badge.sea.pl { background: #eef2f6; color: #5a7a9a; }
-    .vcmp .vc { display: flex; flex-direction: column; gap: 2px; }
-    .vcmp .vc span { font-size: 11px; color: var(--muted); }
-    .vcmp .vc b { font-size: 16px; font-weight: 500; } .vcmp .vc em { font-style: normal; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
-    .vcmp .vc i { font-style: normal; font-size: 12.5px; } .vcmp .vc i.up { color: var(--ok); } .vcmp .vc i.dn { color: var(--accent); }
+    .vcmp { display: grid; gap: 10px; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 12px; }
+    .vcmp .vg { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .vcmp .vt { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .vcmp .vt em { font: 400 11px var(--mono); color: var(--muted); font-style: normal; }
+    .vcmp .vi { font-size: 20px; font-weight: 500; color: var(--ok); }
+    .vcmp i { font-style: normal; font-size: 11.5px; color: var(--muted); } .vcmp i.up { color: var(--ok); } .vcmp i.dn { color: var(--accent); }
+    .vcmp .vs { display: flex; gap: 14px; font: 400 13px var(--mono); margin-top: 4px; }
+    .vcmp .vs small { font: 400 10.5px var(--sans); color: var(--muted); margin-left: 3px; }
+    .badge.sea.partial { background: #eef2f6; color: #5a7a9a; } .badge.sea.none { background: #efece6; color: #7a7466; }
     .row .m { display: flex; flex-direction: column; gap: 3px; }
     .row .m span { font-size: 11px; color: var(--muted); }
     .row .m b { font-size: 15px; font-weight: 500; }
@@ -270,6 +272,7 @@
     @media (max-width: 760px) {
       .phead { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .row { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; } .row img { width: 72px; height: 56px; }
+      .vcmp { grid-template-columns: 1fr !important; } .vcmp .vg { display: grid; grid-template-columns: 1fr auto; align-items: center; } .vcmp .vt { grid-column: 1 / -1; } .vcmp .vs { grid-column: 1 / -1; }
       #listing { padding: 0; align-items: stretch; } #listing .lcard { grid-template-columns: 1fr; border-radius: 0; max-height: 100vh; align-content: start; }
       #listing .lmain { min-height: 240px; } #listing .lmain img { max-height: 46vh; } #listing .linfo { padding: 16px; } #listing .linfo h3 { font-size: 21px; }
       .row .ms { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }

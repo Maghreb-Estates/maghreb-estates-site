@@ -12,7 +12,7 @@
 // Een listing met "gallery": ["img/...", ...] krijgt een eigen versleuteld bestand in
 // public/selection/data/<id>/, dat de pagina pas ophaalt als iemand die listing opent.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
-import { randomBytes, pbkdf2Sync, createCipheriv } from 'node:crypto';
+import { randomBytes, pbkdf2Sync, createCipheriv, createHmac } from 'node:crypto';
 import path from 'node:path';
 
 const [srcDir, id, code] = process.argv.slice(2);
@@ -37,10 +37,16 @@ const inline = (v) => {
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, inline(x)]));
   return v;
 };
-const salt = randomBytes(16);
+// The salt is kept in the source folder, so the key stays the same between builds and
+// unchanged photo galleries come out byte-for-byte identical (no needless git changes).
+const saltFile = path.join(srcDir, 'SALT.txt');
+if (!existsSync(saltFile)) writeFileSync(saltFile, randomBytes(16).toString('base64'));
+const salt = Buffer.from(readFileSync(saltFile, 'utf8').trim(), 'base64');
 const key = pbkdf2Sync(norm(code), salt, ITER, 32, 'sha256');
-const enc = (buf) => {
-  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key, iv);
+const ivKey = createHmac('sha256', key).update('selection-iv').digest();
+// fixed=true: IV derived from the content (same content, same file); otherwise random
+const enc = (buf, fixed = false) => {
+  const iv = fixed ? createHmac('sha256', ivKey).update(buf).digest().subarray(0, 12) : randomBytes(12), c = createCipheriv('aes-256-gcm', key, iv);
   return { iv: iv.toString('base64'), ct: Buffer.concat([c.update(buf), c.final(), c.getAuthTag()]).toString('base64') };
 };
 const dataDir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'public', 'selection', 'data');
@@ -53,8 +59,9 @@ for (const p of data.projects || []) for (const c of p.comps || []) {
   if (!Array.isArray(c.gallery) || !c.gallery.length) continue;
   const before = bytes, imgs = inline(c.gallery); gBytes += bytes - before; bytes = before;
   mkdirSync(gDir, { recursive: true });
-  const file = `g${++gi}.json`;
-  writeFileSync(path.join(gDir, file), JSON.stringify({ v: 1, ...enc(Buffer.from(JSON.stringify(imgs), 'utf8')) }));
+  gi++;
+  const file = createHmac('sha256', ivKey).update('gallery:' + (c.url || c.title)).digest('hex').slice(0, 16) + '.json';
+  writeFileSync(path.join(gDir, file), JSON.stringify({ v: 1, ...enc(Buffer.from(JSON.stringify(imgs), 'utf8'), true) }));
   c.gallery = { file: `${sel}/${file}`, n: imgs.length };
 }
 

@@ -38,18 +38,20 @@
   const compsOf = (p) => (p.comps || []).slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
   const unitFor = (p) => p.units.find((u) => (p.comps || []).some((c) => c.beds === u.beds)) || p.units[0];
   const stats = (cs) => ({ n: cs.length, rev: med(cs.map((c) => c.revenue)), occ: med(cs.map((c) => c.occ)), adr: med(cs.map((c) => c.adr)) });
-  // full sea view vs the rest: median rate, occupancy and income side by side
+  // view of a listing: 'full' | 'partial' | 'none' (unset = not recorded)
+  const SEA = { full: 'sea view', partial: 'partial sea view', none: 'no sea view' };
+  const hasSea = (c) => c.sea === 'full' || c.sea === 'partial';
+  const seaBadge = (c) => (SEA[c.sea] ? `<span class="badge sea ${c.sea}">${SEA[c.sea]}</span>` : '');
+  // listings grouped by view, side by side: median income, occupancy and rate, income vs the sea-view group
   const viewCmp = (cs) => {
-    const vf = cs.filter((c) => c.sea === 'full'), vo = cs.filter((c) => c.sea !== 'full');
-    if (!vf.length || !vo.length) return '';
-    const a = stats(vf), b = stats(vo);
-    const lbl = vo.every((c) => c.sea === 'partial') ? 'partial sea view' : vo.every((c) => !c.sea) ? 'no sea view' : 'the rest';
-    const sg = (v) => (v >= 0 ? '+' : '−') + Math.abs(v);
-    const cell = (name, x, y, d, f) => `<div class="vc"><span>${name}</span><div><b class="mono">${f(x)}</b> <em class="mono">vs ${f(y)}</em></div><i class="mono ${d[0] === '+' ? 'up' : 'dn'}">${d}</i></div>`;
-    return `<div class="vcmp"><div class="vt"><span class="badge sea">sea view</span> vs <span class="badge sea pl">${lbl}</span></div>
-      ${cell('Rate', a.adr, b.adr, sg(Math.round((a.adr / b.adr - 1) * 100)) + '%', fmt)}
-      ${cell('Occupancy', a.occ, b.occ, sg(Math.round(a.occ - b.occ)) + ' pts', (v) => v.toFixed(0) + '%')}
-      ${cell('Income', a.rev, b.rev, sg(Math.round((a.rev / b.rev - 1) * 100)) + '%', k)}</div>`;
+    const gs = ['full', 'partial', 'none'].map((v) => ({ v, cs: cs.filter((c) => c.sea === v) })).filter((g) => g.cs.length);
+    if (gs.length < 2 || !gs.some((g) => g.v !== 'none')) return '';
+    const base = stats(gs[0].cs);
+    return `<div class="vcmp" style="grid-template-columns:repeat(${gs.length},minmax(0,1fr))">${gs.map((g, i) => {
+      const st2 = stats(g.cs), dv = Math.round((st2.rev / base.rev - 1) * 100);
+      return `<div class="vg"><div class="vt"><span class="badge sea ${g.v}">${SEA[g.v]}</span><em>${g.cs.length}</em></div>
+        <b class="mono vi">${k(st2.rev)}</b>${i ? `<i class="mono ${dv >= 0 ? 'up' : 'dn'}">${dv >= 0 ? '+' : '−'}${Math.abs(dv)}% vs ${SEA[gs[0].v]}</i>` : '<i class="mono">income / yr</i>'}
+        <div class="vs"><span>${Math.round(st2.occ)}%<small>occ.</small></span><span>${fmt(st2.adr)}<small>rate</small></span></div></div>`; }).join('')}</div>`;
   };
   const bedsOf = (p) => [...new Set((p.comps || []).map((c) => c.beds))].sort((a, b) => a - b);
   const compsB = (p, beds) => compsOf(p).filter((c) => c.beds === beds);
@@ -189,7 +191,7 @@
           <div class="calcnote">Income = rate × occupancy × 365 × <span class="mono" data-out="f"></span> <span title="Cleaning fees and extras, from these listings">ⓘ</span></div>
         </div>
         <div class="panel"><div class="ph"><h3>Income per listing${types.length > 1 ? ` <span class="hint">${beds} bed</span>` : ''}</h3>
-          <div class="ctrl"><div class="seg" data-filter><button data-f="all" aria-pressed="true">All</button>${h.top ? `<button data-f="top" aria-pressed="false">${TOP}%+</button>` : ''}${cs.some((c) => c.sea) ? '<button data-f="sea" aria-pressed="false">Sea view</button>' : ''}</div>
+          <div class="ctrl"><div class="seg" data-filter><button data-f="all" aria-pressed="true">All</button>${h.top ? `<button data-f="top" aria-pressed="false">${TOP}%+</button>` : ''}${cs.some(hasSea) ? '<button data-f="sea" aria-pressed="false">Sea view</button>' : ''}</div>
           <div class="seg" data-sort>${[['revenue', 'Income'], ['occ', 'Occ.'], ['adr', 'Rate']].map(([kk, l]) => `<button data-s="${kk}" aria-pressed="${st.sort === kk}">${l}</button>`).join('')}</div></div></div>
           <div class="chart" id="bar_${p.key}" style="height:${Math.max(220, cs.length * 56 + 40)}px"></div>${viewCmp(cs)}</div>
       </div>
@@ -232,7 +234,7 @@
     const sc = charts['sc_' + p.key];
     if (calcOnly && sc) { sc.setOption({ series: [{}, { data: [[st.adr, st.occ, inc]] }] }); const bc = charts['bar_' + p.key]; if (bc && st.sort === 'revenue') bc.setOption({ series: [{ markLine: markLine(inc) }] }); return; }
     // bar chart
-    let cs = all.filter((c) => st.filter === 'all' || (st.filter === 'top' ? isTop(c) : !!c.sea)).sort((a, b) => b[st.sort] - a[st.sort]);
+    let cs = all.filter((c) => st.filter === 'all' || (st.filter === 'top' ? isTop(c) : hasSea(c))).sort((a, b) => b[st.sort] - a[st.sort]);
     const val = (c) => (st.sort === 'revenue' ? c.revenue : st.sort === 'occ' ? c.occ : c.adr);
     const bc = chart('bar_' + p.key, { grid: { left: 104, right: 56, top: 26, bottom: 24 }, tooltip: { ...tip, formatter: (d) => { const c = cs[cs.length - 1 - d.dataIndex]; return `<b>${esc(c.title)}</b><br>${fmt(c.revenue)} MAD / yr · ${c.occ.toFixed(0)}% · ${fmt(c.adr)} MAD / night`; } },
       xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: (v) => (st.sort === 'occ' ? v + '%' : k(v)) }, max: st.sort === 'occ' ? 100 : null },
@@ -248,7 +250,7 @@
       xAxis: { type: 'value', name: 'MAD / night', nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisCommon, min: (v) => Math.max(0, Math.floor(Math.min(v.min, xLo) / 100) * 100), max: (v) => Math.ceil(Math.max(v.max, xHi) / 100) * 100 },
       yAxis: { type: 'value', min: 0, max: 100, ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: '{value}%' } },
       series: [{ type: 'scatter', data: all.map((c) => ({ name: c.short || c.title, value: [c.adr, c.occ, c.revenue], itemStyle: { color: isTop(c) ? C.ok : C.sage, opacity: 0.9 } })), symbolSize: (v) => 16 + 34 * Math.sqrt(v[2] / maxRev),
-        label: { show: true, position: 'top', formatter: (d) => { const sv = all.find((c) => (c.short || c.title) === d.name)?.sea; return d.name + (sv === 'partial' ? ' · partial sea' : sv ? ' · sea view' : ''); }, color: C.green, fontSize: 11 },
+        label: { show: true, position: 'top', formatter: (d) => { const sv = all.find((c) => (c.short || c.title) === d.name)?.sea; return d.name + ({ full: ' · sea view', partial: ' · partial sea', none: ' · no sea view' }[sv] || ''); }, color: C.green, fontSize: 11 },
         markArea: { silent: true, itemStyle: { color: 'rgba(47,95,42,0.06)' }, data: [[{ yAxis: TOP }, { yAxis: 100 }]], label: { show: true, position: 'insideTopLeft', formatter: `${TOP}%+ booked`, color: C.ok, fontSize: 11 } } },
         { type: 'scatter', symbol: 'diamond', symbolSize: 16, itemStyle: { color: C.accent }, data: [[st.adr, st.occ, inc]], z: 5 }] });
     // monthly
@@ -262,7 +264,7 @@
     const mx = { rev: Math.max(...all.map((c) => c.revenue)), adr: Math.max(...all.map((c) => c.adr)) };
     const rowsCs = cs.slice().sort((a, b) => (a.rank || 99) - (b.rank || 99));
     $('[data-rows]', el).innerHTML = rowsCs.map((c) => `<div class="row" data-row="${c.rank}" tabindex="0"><div class="th"><img src="${c.img}" alt="" /><span class="pc">${c.gallery && c.gallery.n > 1 ? c.gallery.n + ' photos' : 'details'}</span></div>
-      <div class="rt"><div class="rname">${esc(c.title)}</div><div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}${isTop(c) ? ' · <span class="badge">well-managed</span>' : ''}${c.sea ? ` · <span class="badge sea">${c.sea === 'partial' ? 'partial sea view' : 'sea view'}</span>` : ''}</div>${c.note ? `<div class="rnote">${esc(c.note)}</div>` : ''}</div>
+      <div class="rt"><div class="rname">${esc(c.title)}</div><div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}${isTop(c) ? ' · <span class="badge">well-managed</span>' : ''}${SEA[c.sea] ? ' · ' + seaBadge(c) : ''}</div>${c.note ? `<div class="rnote">${esc(c.note)}</div>` : ''}</div>
       <div class="ms"><div class="m"><span>Income</span><b class="mono ok">${k(c.revenue)}</b><i style="width:${c.revenue / mx.rev * 100}%" class="okb"></i></div>
       <div class="m"><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b><i style="width:${c.occ}%"></i></div>
       <div class="m"><span>Rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b><i style="width:${c.adr / mx.adr * 100}%" class="gb"></i></div>
@@ -272,7 +274,6 @@
     rowsEl.onclick = pick; rowsEl.onkeydown = (e) => { if (e.key === 'Enter') pick(e); };
   }
   // ---------- listing detail ----------
-  const distM = (a, b) => { const R = 6371000, r = Math.PI / 180, dl = (b[1] - a[1]) * r, dn = (b[0] - a[0]) * r; const h = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
   let LM = null, LI = { imgs: [], i: 0 };
   const showImg = (i) => {
     const n = LI.imgs.length; if (!n) return; LI.i = (i + n) % n;
@@ -284,24 +285,29 @@
     if (!c) return;
     const box = $('#listing'), info = $('#listing .linfo');
     LI = { imgs: [c.img], i: 0 }; $('#listing .lthumbs').innerHTML = ''; $('#listing').classList.toggle('one', true); showImg(0);
-    const d = c.lat && c.lon ? distM([p.lon, p.lat], [c.lon, c.lat]) : null;
+    const d = c.lat && c.lon ? 1 : null;
     info.innerHTML = `<div class="tag">${esc(p.name)} · comparable listing</div><h3>${esc(c.title)}</h3>
       <div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}</div>
-      <div class="lbadges">${isTop(c) ? '<span class="badge">well-managed</span>' : ''}${c.sea ? `<span class="badge sea">${c.sea === 'partial' ? 'partial sea view' : 'sea view'}</span>` : ''}</div>
+      <div class="lbadges">${isTop(c) ? '<span class="badge">well-managed</span>' : ''}${seaBadge(c)}</div>
       ${c.note ? `<p class="rnote">${esc(c.note)}</p>` : ''}
       <div class="lnums"><div><span>Income / yr</span><b class="mono ok">${fmt(c.revenue)}</b></div><div><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b></div>
         <div><span>Nightly rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b></div><div><span>Gross yield</span><b class="mono acc">${pr ? pct(c.revenue / pr) : '—'}</b></div></div>
-      ${d != null ? `<div id="lmap"></div><div class="ldist">≈ ${d < 1000 ? Math.max(50, Math.round(d / 50) * 50) + ' m' : (d / 1000).toFixed(1) + ' km'} from ${esc(p.name)} · listing location is approximate</div>` : ''}
+      ${d != null ? `<div id="lmap"></div><div class="ldist"><span class="dot-area"></span> Approximate area, as Airbnb shows it before booking</div>` : ''}
       ${c.url ? `<a class="btn accent" href="${esc(c.url)}" target="_blank" rel="noopener">View on Airbnb ↗</a>` : ''}`;
     box.classList.remove('hidden'); document.body.classList.add('noscroll'); $('#listing .lclose').focus();
     if (LM) { LM.remove(); LM = null; }
     if (d != null && window.maplibregl) {
       LM = new maplibregl.Map({ container: 'lmap', attributionControl: false, cooperativeGestures: true,
         style: { version: 8, sources: { esri: { type: 'raster', tileSize: 256, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'] } }, layers: [{ id: 'esri', type: 'raster', source: 'esri' }] },
-        bounds: [[Math.min(p.lon, c.lon), Math.min(p.lat, c.lat)], [Math.max(p.lon, c.lon), Math.max(p.lat, c.lat)]], fitBoundsOptions: { padding: 60, maxZoom: 16 } });
+        bounds: [[Math.min(p.lon, c.lon) - 0.003, Math.min(p.lat, c.lat) - 0.0025], [Math.max(p.lon, c.lon) + 0.003, Math.max(p.lat, c.lat) + 0.0025]], fitBoundsOptions: { padding: 30, maxZoom: 16 } });
       LM.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Esri, © OpenStreetMap contributors' }));
       const pm = document.createElement('div'); pm.className = 'mk'; pm.textContent = p.name; new maplibregl.Marker({ element: pm }).setLngLat([p.lon, p.lat]).addTo(LM);
-      const cm = document.createElement('div'); cm.className = 'mk-area'; new maplibregl.Marker({ element: cm }).setLngLat([c.lon, c.lat]).addTo(LM);
+      const R = 200, ring = Array.from({ length: 49 }, (_, i) => { const t = (i / 48) * 2 * Math.PI; return [c.lon + (R * Math.cos(t)) / (111320 * Math.cos(c.lat * Math.PI / 180)), c.lat + (R * Math.sin(t)) / 110540]; });
+      LM.on('load', () => {
+        LM.addSource('area', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+        LM.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#2f5f2a', 'fill-opacity': 0.18 } });
+        LM.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': '#2f5f2a', 'line-width': 1.5 } });
+      });
     }
     const imgs = await loadGallery(c);
     if ($('#listing').classList.contains('hidden')) return;
