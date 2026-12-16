@@ -61,6 +61,15 @@
   const unitsB = (p, beds) => p.units.map((u, i) => ({ u, i })).filter((x) => x.u.beds === beds);
   const sumB = (p, beds) => { const cs = compsB(p, beds), t = cs.filter(isTop); return cs.length ? { all: stats(cs), top: t.length ? stats(t) : null, cs } : null; };
   const headline = (p) => sumB(p, unitFor(p).beds);
+  // overview: plain average of listings booked at least ACTIVE% of nights (same rule for every project);
+  // a project with 1- and 2-bed apartments shows the average of both, each on its cheapest apartment
+  const ACTIVE = 50;
+  const avgRev = (cs) => { const a = cs.filter((c) => c.occ >= ACTIVE), use = a.length ? a : cs; return use.length ? use.reduce((t, c) => t + c.revenue, 0) / use.length : null; };
+  const ovFig = (p) => {
+    const rows = bedsOf(p).map((n) => { const r = avgRev(compsB(p, n)), from = Math.min(...unitsB(p, n).map((x) => price(x.u))); return r ? { n, rev: r, y: r / from } : null; }).filter(Boolean);
+    return rows.length ? { rev: rows.reduce((t, r) => t + r.rev, 0) / rows.length, y: rows.reduce((t, r) => t + r.y, 0) / rows.length, beds: rows.map((r) => r.n) } : null;
+  };
+  const ppmTxt = (us, f = k) => { const v = [...new Set(us.map((u) => u.ppm))].sort((a, b) => a - b); return v.length > 1 ? `${f(v[0])}–${f(v[v.length - 1])}` : f(v[0]); };
   const bedName = (n) => (n === 1 ? '1 bedroom' : n + ' bedrooms');
   // income per booked night above the nightly rate (cleaning fees, extras), taken from the listings themselves
   const extras = (cs) => med(cs.filter((c) => !c.adrApprox && c.adr && c.occ).map((c) => c.revenue / (c.adr * c.occ / 100 * 365)));
@@ -117,36 +126,34 @@
 
   function renderOverview(P) {
     $('[data-panel="overview"]').innerHTML = `<div class="grid3">${P.map((p) => {
-      const h = headline(p), u = unitFor(p), from = Math.min(...p.units.map(price));
-      const ppm = [...new Set(p.units.map((x) => x.ppm))].sort((a, b) => a - b);
-      const best = h ? (h.top || h.all) : null;
+      const f = ovFig(p), from = Math.min(...p.units.map(price));
       return `<article class="pcard" data-goto="${p.key}"><img src="${p.photo}" alt="${esc(p.name)}" loading="lazy" />
         <div class="body"><div class="tag">${esc(p.position)}</div><h4>${esc(p.name)}</h4>
         <div class="stats">
           <div class="stat"><div class="l">From</div><div class="v">${k(from)}</div></div>
-          <div class="stat"><div class="l">Per m²</div><div class="v">${ppm.map((x) => k(x)).join('–')}</div></div>
-          <div class="stat"><div class="l">Income / yr</div><div class="v ok">${best ? k(best.rev) : '<small>soon</small>'}</div></div>
-          <div class="stat"><div class="l">Gross yield</div><div class="v acc">${best ? pct(best.rev / price(u)) : '<small>soon</small>'}</div></div>
-        </div><span class="more">${esc(p.status === 'Ready' ? 'Ready now' : 'Delivery ' + p.delivery)} · open →</span></div></article>`;
+          <div class="stat"><div class="l">Per m²</div><div class="v">${ppmTxt(p.units)}</div></div>
+          <div class="stat"><div class="l">Avg income / yr</div><div class="v ok">${f ? k(f.rev) : '<small>soon</small>'}</div></div>
+          <div class="stat"><div class="l">Avg gross yield</div><div class="v acc">${f ? pct(f.y) : '<small>soon</small>'}</div></div>
+        </div><span class="more">${esc(p.status === 'Ready' ? 'Ready now' : 'Delivery ' + p.delivery)}${f ? ' · ' + f.beds.join(' & ') + ' bed' : ''} · open →</span></div></article>`;
     }).join('')}</div>
     <div class="grid2"><div class="panel"><h3>Price per m²</h3><div class="chart" id="ovPpm" style="height:260px"></div></div>
-      <div class="panel"><h3>Gross yield <span class="hint">well-managed listings</span></h3><div class="chart" id="ovYield" style="height:260px"></div></div></div>
+      <div class="panel"><h3>Gross yield <span class="hint">average of listings booked ${ACTIVE}%+</span></h3><div class="chart" id="ovYield" style="height:260px"></div></div></div>
     <div class="panel"><h3>Location</h3><div id="map"></div></div>
     <div class="panel"><h3>All available apartments</h3>
-      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Per m²</th><th class="r">Price (MAD)</th><th class="r">Gross yield</th></tr></thead><tbody>
-      ${P.flatMap((p) => p.units.map((u) => { const cs = pool(p).filter((c) => c.beds === u.beds), t = cs.filter(isTop), use = t.length ? t : cs;
-        return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${use.length ? pct(med(use.map((c) => c.revenue)) / price(u)) : '—'}</td></tr>`; })).join('')}
+      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Per m²</th><th class="r">Price (MAD)</th><th class="r">Avg gross yield</th></tr></thead><tbody>
+      ${P.flatMap((p) => p.units.map((u) => { const r = avgRev(pool(p).filter((c) => c.beds === u.beds));
+        return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${r ? pct(r / price(u)) : '—'}</td></tr>`; })).join('')}
       </tbody></table></div></div>`;
   }
   function drawOverview(P) {
     const names = P.map((p) => p.name);
-    chart('ovPpm', { grid: { left: 80, right: 60, top: 10, bottom: 24 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' } },
-      xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: (v) => k(v) } }, yAxis: { type: 'category', data: names, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
-      series: [{ type: 'bar', barWidth: 22, data: P.map((p) => ({ value: med(p.units.map((u) => u.ppm)), itemStyle: { color: p.status === 'Ready' ? C.ok : C.sage, borderRadius: [0, 4, 4, 0] } })), label: { show: true, position: 'right', formatter: (d) => fmt(d.value), fontFamily: 'DM Mono', color: C.green } }] });
+    chart('ovPpm', { grid: { left: 80, right: 128, top: 10, bottom: 24 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+      xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: (v) => k(v) } }, yAxis: { type: 'category', data: names, inverse: true, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
+      series: [{ type: 'bar', barWidth: 22, data: P.map((p) => ({ value: Math.min(...p.units.map((u) => u.ppm)), itemStyle: { color: p.status === 'Ready' ? C.ok : C.sage, borderRadius: [0, 4, 4, 0] } })), label: { show: true, position: 'right', formatter: (d) => ppmTxt(P[d.dataIndex].units, fmt), fontFamily: 'DM Mono', color: C.green } }] });
     chart('ovYield', { grid: { left: 80, right: 60, top: 10, bottom: 24 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v) => (v == null ? 'data soon' : v.toFixed(1) + '%') },
-      xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: '{value}%' } }, yAxis: { type: 'category', data: names, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
-      series: [{ type: 'bar', barWidth: 22, data: P.map((p) => { const h = headline(p); const b = h && (h.top || h.all); return { value: b ? +(b.rev / price(unitFor(p)) * 100).toFixed(1) : null, itemStyle: { color: C.accent, borderRadius: [0, 4, 4, 0] } }; }),
-        label: { show: true, position: 'right', fontFamily: 'DM Mono', color: C.green, formatter: (d) => (d.value == null ? 'data soon' : d.value + '%') } }] });
+      xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: '{value}%' } }, yAxis: { type: 'category', data: names, inverse: true, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
+      series: [{ type: 'bar', barWidth: 22, data: P.map((p) => { const f = ovFig(p); return { value: f ? +(f.y * 100).toFixed(1) : null, itemStyle: { color: C.accent, borderRadius: [0, 4, 4, 0] } }; }),
+        label: { show: true, position: 'right', fontFamily: 'DM Mono', color: C.green, formatter: (d) => (d.value == null ? 'data soon' : d.value.toFixed(1) + '%') } }] });
   }
 
   const state = {};
@@ -176,7 +183,7 @@
       ${bedCards}
       <div class="kpis">
         ${kpi('Price from', pfrom ? k(pfrom) + '<small>MAD</small>' : '—', pfrom ? esc(us.length + ' apartment' + (us.length > 1 ? 's' : '')) : `no ${beds}-bed in this selection`)}
-        ${kpi('Per m²', us.length ? fmt(med(us.map((x) => x.u.ppm))) + '<small>MAD</small>' : '—', us.some((x) => x.u.areaNote) ? 'terrace at 50%' : '')}
+        ${kpi('Per m²', us.length ? ppmTxt(us.map((x) => x.u), (v) => (us.some((y) => y.u.ppm !== us[0].u.ppm) ? k(v) : fmt(v))) + '<small>MAD</small>' : '—', us.some((x) => x.u.areaNote) ? 'terrace at 50%' : '')}
         ${kpi('Income / yr', b ? fmt(b.rev) + '<small>MAD</small>' : '—', b ? (h.top ? `well-managed · all: ${k(h.all.rev)}` : 'median') : 'listings soon', 'ok')}
         ${kpi('Gross yield', b && pfrom ? pct(b.rev / pfrom) : '—', b && pfrom && h.top ? `all listings: ${pct(h.all.rev / pfrom)}` : '', 'acc')}
         ${kpi('Occupancy', b ? Math.round(b.occ) + '%' : '—', b ? (h.top ? `all: ${Math.round(h.all.occ)}%` : '') : '')}
@@ -354,7 +361,7 @@
     $('[data-panel="method"]').innerHTML = `<div class="defs">
       <div class="def"><b>Nightly rate</b><span>Average price per booked night.</span></div><div class="def"><b>Occupancy</b><span>Share of nights booked.</span></div>
       <div class="def"><b>Income / yr</b><span>AirROI estimate for a full year.</span></div><div class="def"><b>Gross yield</b><span>Income ÷ price, before costs.</span></div>
-      <div class="def"><b>Well-managed</b><span>Listings booked ${TOP}%+ of nights.</span></div><div class="def"><b>By month</b><span>Dec 2025 – Nov 2026, read from AirROI charts (approx.).</span></div>
+      <div class="def"><b>Well-managed</b><span>Listings booked ${TOP}%+ of nights.</span></div><div class="def"><b>Overview averages</b><span>Average of the listings booked ${ACTIVE}%+ of nights, same rule for every project. With 1- and 2-bed apartments: the average of both.</span></div><div class="def"><b>By month</b><span>Dec 2025 – Nov 2026, read from AirROI charts (approx.).</span></div>
       <div class="def"><b>Comparables</b><span>Same street or a few minutes’ walk, same bedrooms, active 12 months.</span></div><div class="def"><b>Sources</b><span>AirROI · AAFER Immobilier, Dec 2026. Not guaranteed.</span></div></div>`;
   }
 
