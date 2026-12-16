@@ -374,21 +374,28 @@
 
   // ---------- gate ----------
   async function boot() {
-    const err = $('#gateErr');
+    const err = $('#gateErr'), form = $('#gateForm');
+    // the submit handler is in place before anything loads: pressing Enter early never reloads the page
+    let open = null, busy = false;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (busy || !open) return;
+      busy = true; err.textContent = 'Opening…';
+      try { await open($('#gatePw').value); } finally { busy = false; }
+    });
     if (!sid) { err.textContent = 'This link is incomplete. Please use the link you received.'; $('#gateForm button').disabled = true; return; }
-    let env;
-    try { const r = await fetch(`data/${sid}.json`, { cache: 'no-store' }); if (!r.ok) throw 0; env = await r.json(); }
-    catch { err.textContent = 'This selection could not be found.'; $('#gateForm button').disabled = true; return; }
-    const open = async (code, silent) => {
+    const envP = fetch(`data/${sid}.json`, { cache: 'no-store' }).then((r) => { if (!r.ok) throw 0; return r.json(); });
+    open = async (code, silent) => {
+      let env;
+      try { env = await envP; } catch { err.textContent = 'This selection could not be found.'; $('#gateForm button').disabled = true; return; }
       try {
         KEY = await deriveKey(env, code); D = await openEnv(KEY, env);
         try { sessionStorage.setItem(STORE, code); } catch { /* private mode */ }
-        $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden'); render();
+        err.textContent = ''; $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden'); render();
       } catch (e) { if (!silent) err.textContent = 'That access code is not correct.'; if (D) console.error(e); }
     };
+    envP.catch(() => { err.textContent = 'This selection could not be found.'; $('#gateForm button').disabled = true; });
     let saved = null; try { saved = sessionStorage.getItem(STORE); } catch { /* */ }
-    if (saved) await open(saved, true);
-    $('#gateForm').addEventListener('submit', async (e) => { e.preventDefault(); err.textContent = 'Opening…'; await open($('#gatePw').value); });
+    if (saved) { busy = true; try { await open(saved, true); } finally { busy = false; } }
   }
   boot();
 })();
