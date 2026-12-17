@@ -295,7 +295,7 @@
     const mx = { rev: Math.max(...all.map((c) => c.revenue)), adr: Math.max(...all.map((c) => c.adr)) };
     const rowsCs = cs.slice().sort((a, b) => rk(p, a) - rk(p, b));
     $('[data-rows]', el).innerHTML = rowsCs.map((c) => `<div class="row" data-row="${c.rank}" tabindex="0"><div class="th"><img src="${c.img}" alt="" /><span class="pc">${c.gallery && c.gallery.n > 1 ? c.gallery.n + ' photos' : 'details'}</span></div>
-      <div class="rt"><div class="rname">${esc(c.title)}</div><div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}${isTop(c) ? ' · <span class="badge">well-managed</span>' : ''}${SEA[c.sea] ? ' · ' + seaBadge(c) : ''}</div>${c.note ? `<div class="rnote">${esc(c.note)}</div>` : ''}</div>
+      <div class="rt"><div class="rname">${esc(c.title)}</div><div class="rmeta">${c.beds} bed · ${c.baths} bath · ${c.guests} guests${c.rating ? ` · ★ ${c.rating.toFixed(1)} (${c.reviews})` : ''}${isTop(c) ? ' · <span class="badge">well-managed</span>' : ''}${SEA[c.sea] ? ' · ' + seaBadge(c) : ''}</div>${c.note ? `<div class="rnote">${esc(c.note)}</div>` : ''}${c.url ? `<a class="plink print-only" href="${esc(c.url)}">${esc(c.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\?.*$/, ''))} ↗</a>` : ''}</div>
       <div class="ms"><div class="m"><span>Income</span><b class="mono ok">${k(c.revenue)}</b><i style="width:${c.revenue / mx.rev * 100}%" class="okb"></i></div>
       <div class="m"><span>Occupancy</span><b class="mono">${c.occ.toFixed(0)}%</b><i style="width:${c.occ}%"></i></div>
       <div class="m"><span>Rate</span><b class="mono">${c.adrApprox ? '≈' : ''}${fmt(c.adr)}</b><i style="width:${c.adr / mx.adr * 100}%" class="gb"></i></div>
