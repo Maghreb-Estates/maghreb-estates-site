@@ -108,9 +108,9 @@
     document.title = `Selection ${D.id} · Market data — Maghreb Estates`;
     $('#eyebrow').textContent = `Maghreb Estates · Market data · Selection ${D.id}`;
     $('#title').textContent = `${D.city} · ${P.length} selected projects`;
-    $('#metaLine').textContent = `Prepared for ${D.client} · ${new Date(D.generated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} · AirROI · AAFER Immobilier`;
+    $('#metaLine').textContent = `${new Date(D.generated).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · ${P.map((p) => p.name).join(' · ')} · AAFER Immobilier`;
     $('#activeBar').innerHTML = `<span class="lbl">Selection</span>` + P.map((p) => `<span class="chip"><span class="dot"></span>${esc(p.name)}</span>`).join('') + (D.filters || []).map((f) => `<span class="chip plain">${esc(f)}</span>`).join('');
-    $('#foot').textContent = 'Holiday-rental figures: AirROI, last 12 months; gross, before costs, not guaranteed. Monthly figures read from AirROI charts (approx.). Prices and availability confirmed per apartment. Map: Esri, © OpenStreetMap contributors.';
+    $('#foot').textContent = 'Holiday-rental figures: comparable listings, last 12 months; gross, before costs, not guaranteed. Monthly figures approximate. Prices and availability confirmed per apartment. Map: Esri, © OpenStreetMap contributors.';
     const tabs = [['overview', 'Overview'], ...P.map((p) => [p.key, p.name]), ['costs', 'Costs'], ['method', 'Method']];
     $('#tabs').innerHTML = tabs.map(([id, l]) => `<button role="tab" data-tab="${id}">${esc(l)}</button>`).join('');
     $('#panels').innerHTML = tabs.map(([id]) => `<section data-panel="${id}" class="hidden"></section>`).join('');
@@ -382,9 +382,9 @@
   function renderMethod() {
     $('[data-panel="method"]').innerHTML = `<div class="defs">
       <div class="def"><b>Nightly rate</b><span>Average price per booked night.</span></div><div class="def"><b>Occupancy</b><span>Share of nights booked.</span></div>
-      <div class="def"><b>Income / yr</b><span>AirROI estimate for a full year.</span></div><div class="def"><b>Gross yield</b><span>Income ÷ price, before costs.</span></div>
-      <div class="def"><b>Well-managed</b><span>Listings booked ${TOP}%+ of nights.</span></div><div class="def"><b>Overview averages</b><span>Average of the listings booked ${ACTIVE}%+ of nights, same rule for every project. With 1- and 2-bed apartments: the average of both.</span></div><div class="def"><b>By month</b><span>Dec 2025 – Nov 2026, read from AirROI charts (approx.).</span></div>
-      <div class="def"><b>Comparables</b><span>Same street or a few minutes’ walk, same bedrooms, active 12 months.</span></div><div class="def"><b>Sources</b><span>AirROI · AAFER Immobilier, Dec 2026. Not guaranteed.</span></div></div>`;
+      <div class="def"><b>Income / yr</b><span>Estimate for a full year.</span></div><div class="def"><b>Gross yield</b><span>Income ÷ price, before costs.</span></div>
+      <div class="def"><b>Well-managed</b><span>Listings booked ${TOP}%+ of nights.</span></div><div class="def"><b>Overview averages</b><span>Average of the listings booked ${ACTIVE}%+ of nights, same rule for every project. With 1- and 2-bed apartments: the average of both.</span></div><div class="def"><b>By month</b><span>Dec 2025 – Nov 2026, approximate.</span></div>
+      <div class="def"><b>Comparables</b><span>Same street or a few minutes’ walk, same bedrooms, active 12 months.</span></div><div class="def"><b>Sources</b><span>Comparable listings on Airbnb · AAFER Immobilier, Dec 2026. Not guaranteed.</span></div></div>`;
   }
 
   let mapDone = false;
