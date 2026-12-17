@@ -188,7 +188,7 @@
         <div class="bv mono">${k(bb.rev)}<small> / yr · avg</small></div>
         <div class="bs"><span><i>Occ.</i><b class="mono">${Math.round(bb.occ)}%</b></span><span><i>Rate</i><b class="mono">${fmt(bb.adr)}</b></span><span><i>Yield</i><b class="mono acc">${from ? pct(bb.rev / from) : '—'}</b></span></div>
         <div class="bf">${from ? `from ${k(from)} MAD` : `no ${n}-bed in this selection`}</div></button>`; }).join('')}</div>` : '';
-    const pfrom = us.length ? Math.min(...us.map((x) => price(x.u))) : null, T = tiers(p, beds), A = T ? T.avg : null;
+    const su = st.unit >= 0 ? p.units[st.unit] : null, pfrom = su ? price(su) : null, T = tiers(p, beds), A = T ? T.avg : null;
     const tv = (v, l, cls = '') => `<span class="tv"><b class="mono ${cls}">${v}</b><i>${l}</i></span>`;
     const tier = (label, sub, rev, occ) => `<div class="tier"><div class="tl">${label}<em>${sub}</em></div>${tv(k(rev), '/ yr', 'ok')}${tv(pfrom ? pct(rev / pfrom) : '—', 'gross yield', 'acc')}${tv(Math.round(occ) + '%', 'occupancy')}</div>`;
     const same = T && T.top && T.top.n === 1 && isTop(T.best);
@@ -200,10 +200,10 @@
           <div class="chips walk">${p.walk.map(([l, m]) => `<span class="chip plain">${esc(l)} <span class="mono">${m}′</span></span>`).join('')}${p.car.map(([l, m]) => `<span class="chip plain car">${esc(l)} <span class="mono">${m}′ car</span></span>`).join('')}</div></div></div>
       ${bedCards}
       <div class="kpis">
-        ${kpi('Price from', pfrom ? k(pfrom) + '<small>MAD</small>' : '—', pfrom ? esc(us.length + ' apartment' + (us.length > 1 ? 's' : '')) : `no ${beds}-bed in this selection`)}
-        ${kpi('Per m²', us.length ? ppmTxt(us.map((x) => x.u), (v) => (us.some((y) => y.u.ppm !== us[0].u.ppm) ? k(v) : fmt(v))) + '<small>MAD</small>' : '—', us.some((x) => x.u.areaNote) ? 'terrace at 50%' : '')}
+        ${kpi('Price', su ? fmt(pfrom) + '<small>MAD</small>' : '—', su ? esc(su.label.split(' + ')[0] + (su.floor && su.floor !== 'TBC' ? ' · ' + su.floor + ' floor' : '')) : `no ${beds}-bed in this selection`)}
+        ${kpi('Per m²', su ? fmt(su.ppm) + '<small>MAD</small>' : '—', su ? (su.areaNote ? `${su.m2} m², terrace at 50%` : `${su.m2} m²`) : '')}
         ${kpi('Avg income / yr', A ? fmt(A.rev) + '<small>MAD</small>' : '—', A ? `${A.n} listing${A.n > 1 ? 's' : ''} booked ${ACTIVE}%+` : 'listings soon', 'ok')}
-        ${kpi('Avg gross yield', A && pfrom ? pct(A.rev / pfrom) : '—', A && pfrom ? `on ${k(pfrom)} MAD` : '', 'acc')}
+        ${kpi('Avg gross yield', A && pfrom ? pct(A.rev / pfrom) : '—', A && pfrom ? `on ${fmt(pfrom)} MAD` : '', 'acc')}
         ${kpi('Avg occupancy', A ? Math.round(A.occ) + '%' : '—', A ? `rate ${fmt(A.adr)} MAD` : '')}
         ${kpi('Listings', String(cs.length), T && T.top ? `${T.top.n} well-managed (${TOP}%+)` : '')}
       </div>
@@ -211,6 +211,7 @@
       ${cs.length ? `
       <div class="grid2">
         <div class="panel calc"><h3>Return calculator</h3>
+          ${us.length > 1 && su ? `<div class="unitlbl print-only">${esc(su.label.split(' + ')[0])} · ${fmt(price(su))} MAD</div>` : ''}
           ${us.length > 1 ? `<div class="seg" data-units>${us.map((x) => `<button data-u="${x.i}" aria-pressed="${x.i === st.unit}">${esc(x.u.label.split(' + ')[0] + (us.some((y) => y !== x && y.u.label === x.u.label) && x.u.floor ? ' · ' + x.u.floor : ''))}</button>`).join('')}</div>` : `<div class="unitlbl">${u ? `${esc(u.label)} · ${fmt(price(u))} MAD` : `No ${beds}-bed apartment in this selection: income only`}</div>`}
           <div class="presets">${[['avg', 'Average'], ['top', 'Well-managed'], ['best', 'Best listing']].filter(([kk]) => kk !== 'top' || h.top).map(([kk, l]) => `<button class="btn small" data-preset="${kk}">${l}</button>`).join('')}</div>
           <label class="slider"><span>Nightly rate</span><input type="range" min="300" max="2000" step="1" data-k="adr" value="${st.adr}" /><b class="mono" data-out="adr"></b></label>
@@ -231,13 +232,14 @@
           <div class="chart" id="mo_${p.key}" style="height:320px"></div></div>
       </div>
       <div class="panel"><h3>Listings</h3><div class="rows" data-rows></div></div>` : `<div class="empty">Comparable listings for ${esc(p.name)} are being added.</div>`}
-      <div class="panel"><h3>Floor plans</h3><div class="plans">${p.plans.map((pl) => `<figure data-full="${pl.img}"><img src="${pl.img}" alt="${esc(pl.label)}" loading="lazy" /><figcaption>${esc(pl.label)}</figcaption></figure>`).join('')}</div></div>`;
+      ${(() => { const mine = (pl) => p.plans.length < 2 || !su || pl.label.includes(`${su.m2} m²`);
+        return `<div class="panel plans-panel ${p.plans.some(mine) ? '' : 'plans-none'}"><h3>Floor plans</h3><div class="plans">${p.plans.map((pl) => `<figure data-full="${pl.img}" class="${mine(pl) ? '' : 'plan-off'}"><img src="${pl.img}" alt="${esc(pl.label)}" /><figcaption>${esc(pl.label)}</figcaption></figure>`).join('')}</div></div>`; })()}`;
     el.querySelector('[data-beds]')?.addEventListener('click', (e) => { const bt = e.target.closest('button[data-b]'); if (!bt || +bt.dataset.b === st.beds) return; setBeds(p, +bt.dataset.b); renderProject(p); drawProject(p); });
     if (!cs.length) return;
     // controls
     const seg = (sel, attr, key) => el.querySelector(sel)?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st[key] = bt.dataset[attr]; $$(`${sel} button`, el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
     seg('[data-filter]', 'f', 'filter'); seg('[data-sort]', 's', 'sort'); seg('[data-metric]', 'm', 'metric');
-    el.querySelector('[data-units]')?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st.unit = +bt.dataset.u; $$('[data-units] button', el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
+    el.querySelector('[data-units]')?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt || +bt.dataset.u === st.unit) return; st.unit = +bt.dataset.u; renderProject(p); drawProject(p); });
     el.querySelector('.presets').addEventListener('click', (e) => {
       const bt = e.target.closest('[data-preset]'); if (!bt) return;
       const pick = preset(tiers(p, st.beds), bt.dataset.preset, st.f);

@@ -303,8 +303,12 @@
     @media print {
       header.top .top-actions, .tabs, #gate { display: none !important; }
       body { background: #fff; }
-      .panel, .comp, .pcard { break-inside: avoid; }
+      .panel, .comp, .pcard, .kpi, .tier, .row { break-inside: avoid; }
+      .seg, .presets, .row .th .pc, .plan-off, .plans-none, #listing, #lightbox { display: none !important; }
+      .plans { grid-template-columns: minmax(0, 720px); justify-content: center; }
+      .print-only { display: block !important; }
     }
+    .print-only { display: none; }
   </style>
 </head>
 <body>
