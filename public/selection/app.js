@@ -33,7 +33,8 @@
   };
 
   let D, TOP = 70;
-  const price = (u) => u.m2 * u.ppm;
+  // pricedM2: area the price is based on, when part of it (a terrace) counts at half price
+  const price = (u) => (u.pricedM2 || u.m2) * u.ppm;
   const isTop = (c) => c.occ >= TOP;
   // listings of a project: its own, or a set shared by neighbouring projects (compGroup); order per project via rankBy
   const pool = (p) => p.comps || (D.compGroups || {})[p.compGroup] || [];
@@ -156,7 +157,7 @@
     <div class="panel"><h3>All available apartments</h3>
       <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Per m²</th><th class="r">Price (MAD)</th><th class="r">Avg gross yield</th></tr></thead><tbody>
       ${P.flatMap((p) => p.units.map((u) => { const r = avgRev(pool(p).filter((c) => c.beds === u.beds));
-        return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${r ? pct(r / price(u)) : '—'}</td></tr>`; })).join('')}
+        return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}${u.pricedM2 ? `<br><small>terrace ${fmt(u.ppm / 2)}</small>` : ''}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${r ? pct(r / price(u)) : '—'}</td></tr>`; })).join('')}
       </tbody></table></div></div>`;
   }
   function drawOverview(P) {
@@ -201,7 +202,7 @@
       ${bedCards}
       <div class="kpis">
         ${kpi('Price', su ? fmt(pfrom) + '<small>MAD</small>' : '—', su ? esc(su.label.split(' + ')[0] + (su.floor && su.floor !== 'TBC' ? ' · ' + su.floor + ' floor' : '')) : `no ${beds}-bed in this selection`)}
-        ${kpi('Per m²', su ? fmt(su.ppm) + '<small>MAD</small>' : '—', su ? (su.areaNote ? `${su.m2} m², terrace at 50%` : `${su.m2} m²`) : '')}
+        ${kpi('Per m²', su ? fmt(su.ppm) + '<small>MAD</small>' : '—', su ? (su.pricedM2 ? `${su.m2} m², terrace at half price` : `${su.m2} m²`) : '')}
         ${kpi('Avg income / yr', A ? fmt(A.rev) + '<small>MAD</small>' : '—', A ? `${A.n} listing${A.n > 1 ? 's' : ''} booked ${ACTIVE}%+` : 'listings soon', 'ok')}
         ${kpi('Avg gross yield', A && pfrom ? pct(A.rev / pfrom) : '—', A && pfrom ? `on ${fmt(pfrom)} MAD` : '', 'acc')}
         ${kpi('Avg occupancy', A ? Math.round(A.occ) + '%' : '—', A ? `rate ${fmt(A.adr)} MAD` : '')}
