@@ -25,7 +25,9 @@ export interface Pagina {
   eyebrow: string;
   h1: string;
   sub: string;
-  image: string;
+  /** Pad uit public/ of een geïmporteerde foto uit src/assets (die krijgt in
+   *  de hero een srcset, zodat een telefoon een kleiner bestand laadt). */
+  image: string | ImageMetadata;
   /** Compacte hero (alles behalve de homepage). */
   compact?: boolean;
   /** Trustregel onder de CTA's; alleen de homepage gebruikt deze. */

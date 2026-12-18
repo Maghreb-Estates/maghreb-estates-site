@@ -1,4 +1,5 @@
 import type { TaalContent } from './types';
+import homeHero from '../../assets/home/villa-bogen-atlas-avond.jpg';
 
 // Arabisch — Modern Standaard Arabisch (fusha), de registervorm die past bij
 // zakelijke communicatie. Darija blijft voorbehouden aan gesprekken, niet aan
@@ -16,7 +17,7 @@ export const ar: TaalContent = {
     eyebrow: 'استشارات عقارية دولية · المغرب',
     h1: 'شراء العقارات والاستثمار<br /><em>العقاري في المغرب</em>',
     sub: 'ترافق Maghreb Estates المشترين والمستثمرين الدوليين في السوق العقارية المغربية. من خلال المعرفة بالسوق المحلية وتحليل البيانات والعناية الواجبة المهنية، نساعدك على اتخاذ قرارات شراء واستثمار أفضل.',
-    image: '/images/villa4.jpg',
+    image: homeHero,
     trust: ['استشارات الشراء', 'تحليل الاستثمار', 'العناية الواجبة', 'بيانات السوق', 'مرافقة في المغرب'],
     heroCtas: ['advies', 'objectanalyse'],
     blokken: [

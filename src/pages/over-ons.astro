@@ -51,7 +51,7 @@ const faqs = [
       <div class="personen">
         {team.map((p) => (
           <div class="persoon">
-            <img class="persoon__foto" src={p.foto} alt={p.naam} width="92" height="92" loading="lazy" />
+            <img class="persoon__foto" src={p.fotoRond ?? p.foto} alt={p.naam} width="92" height="92" loading="lazy" />
             <div>
               <h3>{p.naam}</h3>
               <p class="persoon__rol">{p.rol}</p>

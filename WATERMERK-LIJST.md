@@ -43,8 +43,8 @@ Vervangen: zet een schone versie onder exact dezelfde bestandsnaam in `src/asset
 | 31 | Ennaseem | Tanger | `ennaseem/ennaseem-tanger-gebouw-hoek.jpg` | galerij |
 | 32 | Ennaseem | Tanger | `ennaseem/ennaseem-tanger-showroom.jpg` | galerij |
 | 33 | Lotissement Andalous | Tétouan | `lotissement-andalous/lotissement-andalous-tetouan-ligging-omgeving.jpg` | galerij |
-| 34 | Lotissement Andalous | Tétouan | `lotissement-andalous/lotissement-andalous-tetouan-situatie-luchtfoto.jpg` | omslag |
-| 35 | Lotissement Andalous | Tétouan | `lotissement-andalous/lotissement-andalous-tetouan-verkavelingsplan.jpg` | kaart |
+| 34 | Lotissement Andalous | Tétouan | `lotissement-andalous/lotissement-andalous-tetouan-situatie-luchtfoto.jpg` | omslag + kaart |
+| 35 | Lotissement Andalous | Tétouan | `lotissement-andalous/lotissement-andalous-tetouan-verkavelingsplan.jpg` | galerij |
 | 36 | Résidence Oceana | Tanger | `oceana/oceana-tanger-luchtfoto-avond.jpg` | galerij |
 | 37 | Résidence Oceana | Tanger | `oceana/oceana-tanger-luchtfoto-blokken.jpg` | galerij |
 | 38 | Résidence Oceana | Tanger | `oceana/oceana-tanger-luchtfoto-groen.jpg` | galerij |

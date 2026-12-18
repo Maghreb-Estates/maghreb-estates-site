@@ -918,7 +918,9 @@ export const aaferProjecten: Project[] = [
       mapsQuery: '35.608875,-5.341093',
       prijsVanaf: { bedrag: 650000, valuta: 'MAD', tekst: 'Vanaf 650.000 MAD' },
       bron: bron('lotissement-andalous'),
-      hero: g[0], thumb: g[1], galerij: g,
+      // Kaart: de luchtfoto. Het verkavelingsplan als kaartfoto toonde vooral de
+      // legenda, half onder de labels, met de kavels buiten beeld.
+      hero: g[0], thumb: g[0], galerij: g,
     };
   })(),
 

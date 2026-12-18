@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/Hero.astro';
+import homeHero from '../assets/home/villa-bogen-atlas-avond.jpg';
 import Icon from '../components/Icon.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import CardSlider from '../components/CardSlider.astro';
@@ -57,9 +58,11 @@ const redenen = [
   title="Vastgoed kopen en investeren in Marokko | Maghreb Estates"
   description="Maghreb Estates begeleidt internationale kopers en investeerders bij vastgoed in Marokko: aankoopadvies, investeringsanalyse, due diligence en marktdata."
   path="/"
+  image={homeHero}
 >
   <Hero
-    image="/images/villa4.jpg"
+    image={homeHero}
+    overlay="licht"
     eyebrow="International real estate advisory · Morocco"
     title="Vastgoed kopen en<br /><em>investeren in Marokko</em>"
     sub="Maghreb Estates begeleidt internationale kopers en investeerders bij vastgoed in Marokko. Met lokale marktkennis, data-analyse en professionele due diligence helpen wij u betere aankoop- en investeringsbeslissingen nemen."
