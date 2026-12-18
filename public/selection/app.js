@@ -35,6 +35,26 @@
   let D, TOP = 70;
   // pricedM2: area the price is based on, when part of it (a terrace) counts at half price
   const price = (u) => (u.pricedM2 || u.m2) * u.ppm;
+  // ppmWas: price per m² before a developer discount
+  const priceWas = (u) => (u && u.ppmWas ? (u.pricedM2 || u.m2) * u.ppmWas : null);
+  // running costs of a holiday rental per year: % items on income, fixed items per year (assumptions in D.net)
+  const netCalc = (rev, p, u, mgmt) => {
+    const N = D.net; if (!N || !u || !rev) return null;
+    const pc = (x) => rev * x / 100, util = N.utilitiesMonthly[u.beds] || N.utilitiesMonthly[2], svc = p.serviceMonthly || 0;
+    const lines = [
+      ['Airbnb host fee', pc(N.platformPct), `${N.platformPct}% of income`],
+      [mgmt ? 'Co-host / management' : 'Management (self or family)', pc(mgmt), `${mgmt}% of income`],
+      ['Cleaning & laundry', pc(N.cleaningPct), `${N.cleaningPct}% of income`],
+      ['Utilities & internet', util * 12, `${fmt(util)} / month`],
+      ['Service charges', svc * 12, `${fmt(svc)} / month${p.serviceEstimated ? ' (est.)' : ''}`],
+      ['Maintenance & replacements', pc(N.maintenancePct), `${N.maintenancePct}% of income`],
+      ['Insurance', N.insurance, 'per year'],
+      ['Local taxes', N.localTax, 'per year'],
+    ];
+    const total = lines.reduce((t, l) => t + l[1], 0);
+    return { lines, total, net: rev - total };
+  };
+  const MG = () => (D.net ? D.net.mgmtDefault : 0);
   const isTop = (c) => c.occ >= TOP;
   // listings of a project: its own, or a set shared by neighbouring projects (compGroup); order per project via rankBy
   const pool = (p) => p.comps || (D.compGroups || {})[p.compGroup] || [];
@@ -67,8 +87,11 @@
   const ACTIVE = 50;
   const avgRev = (cs) => { const a = cs.filter((c) => c.occ >= ACTIVE), use = a.length ? a : cs; return use.length ? use.reduce((t, c) => t + c.revenue, 0) / use.length : null; };
   const ovFig = (p) => {
-    const rows = bedsOf(p).map((n) => { const r = avgRev(compsB(p, n)), from = Math.min(...unitsB(p, n).map((x) => price(x.u))); return r ? { n, rev: r, y: r / from } : null; }).filter(Boolean);
-    return rows.length ? { rev: rows.reduce((t, r) => t + r.rev, 0) / rows.length, y: rows.reduce((t, r) => t + r.y, 0) / rows.length, beds: rows.map((r) => r.n) } : null;
+    const rows = bedsOf(p).map((n) => {
+      const r = avgRev(compsB(p, n)), cu = unitsB(p, n).map((x) => x.u).sort((x, y) => price(x) - price(y))[0], from = price(cu), nc = netCalc(r, p, cu, MG());
+      return r ? { n, rev: r, y: r / from, net: nc ? nc.net : null, ny: nc ? nc.net / from : null } : null; }).filter(Boolean);
+    const av = (key) => rows.reduce((t, r) => t + r[key], 0) / rows.length;
+    return rows.length ? { rev: av('rev'), y: av('y'), net: av('net'), ny: av('ny'), beds: rows.map((r) => r.n) } : null;
   };
   // per bedroom count: average of the listings booked ACTIVE%+ (headline), well-managed (TOP%+) and the best listing
   const mean = (a) => a.reduce((t, v) => t + v, 0) / a.length;
@@ -141,23 +164,25 @@
 
   function renderOverview(P) {
     $('[data-panel="overview"]').innerHTML = `<div class="grid3">${P.map((p) => {
-      const f = ovFig(p), from = Math.min(...p.units.map(price));
+      const f = ovFig(p), cheap = p.units.slice().sort((x, y) => price(x) - price(y))[0], from = price(cheap);
       return `<article class="pcard" data-goto="${p.key}"><img src="${p.photo}" alt="${esc(p.name)}" loading="lazy" />
         <div class="body"><div class="tag">${esc(p.position)}</div><h4>${esc(p.name)}</h4>
         <div class="stats">
-          <div class="stat"><div class="l">From</div><div class="v">${k(from)}</div></div>
+          <div class="stat"><div class="l">From${cheap.ppmWas ? ' <span class="dtag">discount</span>' : ''}</div><div class="v ${cheap.ppmWas ? 'disc' : ''}">${k(from)}${cheap.ppmWas ? ` <s>${k(priceWas(cheap))}</s>` : ''}</div></div>
           <div class="stat"><div class="l">Per m²</div><div class="v">${ppmTxt(p.units)}</div></div>
           <div class="stat"><div class="l">Avg income / yr</div><div class="v ok">${f ? k(f.rev) : '<small>soon</small>'}</div></div>
+          <div class="stat"><div class="l">Est. net / yr</div><div class="v ok">${f && f.net ? k(f.net) : '—'}</div></div>
           <div class="stat"><div class="l">Avg gross yield</div><div class="v acc">${f ? pct(f.y) : '<small>soon</small>'}</div></div>
+          <div class="stat"><div class="l">Est. net yield</div><div class="v ok">${f && f.ny ? pct(f.ny) : '—'}</div></div>
         </div><span class="more">${esc(p.status === 'Ready' ? 'Ready now' : 'Delivery ' + p.delivery)}${f ? ' · ' + f.beds.join(' & ') + ' bed' : ''} · open →</span></div></article>`;
     }).join('')}</div>
     <div class="grid2"><div class="panel"><h3>Price per m²</h3><div class="chart" id="ovPpm" style="height:260px"></div></div>
-      <div class="panel"><h3>Gross yield <span class="hint">average of listings booked ${ACTIVE}%+</span></h3><div class="chart" id="ovYield" style="height:260px"></div></div></div>
+      <div class="panel"><h3>Yield <span class="hint">gross and estimated net · average of listings booked ${ACTIVE}%+</span></h3><div class="chart" id="ovYield" style="height:260px"></div></div></div>
     <div class="panel"><h3>Location</h3><div id="map"></div></div>
     <div class="panel"><h3>All available apartments</h3>
-      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Per m²</th><th class="r">Price (MAD)</th><th class="r">Avg gross yield</th></tr></thead><tbody>
-      ${P.flatMap((p) => p.units.map((u) => { const r = avgRev(pool(p).filter((c) => c.beds === u.beds));
-        return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${fmt(u.ppm)}${u.pricedM2 ? `<br><small>terrace ${fmt(u.ppm / 2)}</small>` : ''}</td><td class="r num"><b>${fmt(price(u))}</b></td><td class="r num yield">${r ? pct(r / price(u)) : '—'}</td></tr>`; })).join('')}
+      <div class="tbl-wrap"><table><thead><tr><th>Project</th><th>Apartment</th><th>Floor</th><th class="r">m²</th><th class="r">Per m²</th><th class="r">Price (MAD)</th><th class="r">Avg gross yield</th><th class="r">Est. net yield</th></tr></thead><tbody>
+      ${P.flatMap((p) => p.units.map((u) => { const r = avgRev(pool(p).filter((c) => c.beds === u.beds)), nc = netCalc(r, p, u, MG());
+        return `<tr><td class="pname">${esc(p.name)}</td><td>${esc(u.label)}</td><td>${esc(u.floor)}</td><td class="r num">${u.m2}</td><td class="r num">${u.ppmWas ? `<s>${fmt(u.ppmWas)}</s><br><span class="disc">${fmt(u.ppm)}</span>` : fmt(u.ppm)}${u.pricedM2 ? `<br><small>terrace ${fmt(u.ppm / 2)}</small>` : ''}</td><td class="r num">${u.ppmWas ? `<s>${fmt(priceWas(u))}</s><br><b class="disc">${fmt(price(u))}</b>` : `<b>${fmt(price(u))}</b>`}</td><td class="r num yield">${r ? pct(r / price(u)) : '—'}</td><td class="r num nety">${nc ? pct(nc.net / price(u)) : '—'}</td></tr>`; })).join('')}
       </tbody></table></div></div>`;
   }
   function drawOverview(P) {
@@ -165,10 +190,12 @@
     chart('ovPpm', { grid: { left: 80, right: 128, top: 10, bottom: 24 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' } },
       xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: (v) => k(v) } }, yAxis: { type: 'category', data: names, inverse: true, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
       series: [{ type: 'bar', barWidth: 22, data: P.map((p) => ({ value: Math.min(...p.units.map((u) => u.ppm)), itemStyle: { color: p.status === 'Ready' ? C.ok : C.sage, borderRadius: [0, 4, 4, 0] } })), label: { show: true, position: 'right', formatter: (d) => ppmTxt(P[d.dataIndex].units, fmt), fontFamily: 'DM Mono', color: C.green } }] });
-    chart('ovYield', { grid: { left: 80, right: 60, top: 10, bottom: 24 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v) => (v == null ? 'data soon' : v.toFixed(1) + '%') },
+    chart('ovYield', { grid: { left: 80, right: 60, top: 10, bottom: 46 }, tooltip: { ...tip, trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v) => (v == null ? 'data soon' : v.toFixed(1) + '%') },
       xAxis: { type: 'value', ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: '{value}%' } }, yAxis: { type: 'category', data: names, inverse: true, ...axisCommon, axisLabel: { color: C.green, fontSize: 13 } },
-      series: [{ type: 'bar', barWidth: 22, data: P.map((p) => { const f = ovFig(p); return { value: f ? +(f.y * 100).toFixed(1) : null, itemStyle: { color: C.accent, borderRadius: [0, 4, 4, 0] } }; }),
-        label: { show: true, position: 'right', fontFamily: 'DM Mono', color: C.green, formatter: (d) => (d.value == null ? 'data soon' : d.value.toFixed(1) + '%') } }] });
+      legend: { bottom: 0, itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: C.muted } },
+      series: [['Gross', 'y', C.accent], ['Est. net', 'ny', C.ok]].map(([nm, key, col]) => ({ name: nm, type: 'bar', barWidth: 14, barGap: '20%',
+        data: P.map((p) => { const f = ovFig(p); return { value: f && f[key] ? +(f[key] * 100).toFixed(1) : null, itemStyle: { color: col, borderRadius: [0, 4, 4, 0] } }; }),
+        label: { show: true, position: 'right', fontFamily: 'DM Mono', fontSize: 11, color: C.green, formatter: (d) => (d.value == null ? '' : d.value.toFixed(1) + '%') } })) });
   }
 
   const state = {};
@@ -178,7 +205,7 @@
     Object.assign(st, T ? preset(T, 'avg', st.f) : { lock: null });
   }
   function renderProject(p) {
-    if (!state[p.key]) { state[p.key] = { sort: 'revenue', metric: 'occ', adr: 0, occ: 0 }; setBeds(p, unitFor(p).beds); }
+    if (!state[p.key]) { state[p.key] = { sort: 'revenue', metric: 'occ', adr: 0, occ: 0, mgmt: MG() }; setBeds(p, unitFor(p).beds); }
     const el = $(`[data-panel="${p.key}"]`), st = state[p.key], beds = st.beds, h = sumB(p, beds), cs = h ? h.cs : [], us = unitsB(p, beds);
     const u = st.unit >= 0 ? p.units[st.unit] : null, b = h ? (h.top || h.all) : null, types = bedsOf(p);
     ['bar_', 'sc_', 'mo_'].forEach((pre) => { const c = charts[pre + p.key]; if (c) { c.dispose(); delete charts[pre + p.key]; } });
@@ -191,7 +218,8 @@
         <div class="bf">${from ? `from ${k(from)} MAD` : `no ${n}-bed in this selection`}</div></button>`; }).join('')}</div>` : '';
     const su = st.unit >= 0 ? p.units[st.unit] : null, pfrom = su ? price(su) : null, T = tiers(p, beds), A = T ? T.avg : null;
     const tv = (v, l, cls = '') => `<span class="tv"><b class="mono ${cls}">${v}</b><i>${l}</i></span>`;
-    const tier = (label, sub, rev, occ) => `<div class="tier"><div class="tl">${label}<em>${sub}</em></div>${tv(k(rev), '/ yr', 'ok')}${tv(pfrom ? pct(rev / pfrom) : '—', 'gross yield', 'acc')}${tv(Math.round(occ) + '%', 'occupancy')}</div>`;
+    const nyOf = (rev) => { const nc = netCalc(rev, p, su, MG()); return nc && pfrom ? pct(nc.net / pfrom) : '—'; };
+    const tier = (label, sub, rev, occ) => `<div class="tier"><div class="tl">${label}<em>${sub}</em></div>${tv(k(rev), '/ yr', 'ok')}${tv(pfrom ? pct(rev / pfrom) : '—', 'gross yield', 'acc')}${tv(nyOf(rev), 'est. net yield', 'ok')}${tv(Math.round(occ) + '%', 'occupancy')}</div>`;
     const same = T && T.top && T.top.n === 1 && isTop(T.best);
     const tierRow = T ? `<div class="tiers">${T.top && !same ? tier('Well-managed', `${T.top.n} listing${T.top.n > 1 ? 's' : ''} booked ${TOP}%+`, T.top.rev, T.top.occ) : ''}${tier(same ? 'Best listing · well-managed' : 'Best listing', esc(T.best.short || T.best.title) + (same ? ` · booked ${TOP}%+` : ''), T.best.revenue, T.best.occ)}</div>` : '';
     el.innerHTML = `
@@ -201,12 +229,12 @@
           <div class="chips walk">${p.walk.map(([l, m]) => `<span class="chip plain">${esc(l)} <span class="mono">${m}′</span></span>`).join('')}${p.car.map(([l, m]) => `<span class="chip plain car">${esc(l)} <span class="mono">${m}′ car</span></span>`).join('')}</div></div></div>
       ${bedCards}
       <div class="kpis">
-        ${kpi('Price', su ? fmt(pfrom) + '<small>MAD</small>' : '—', su ? esc(su.label.split(' + ')[0] + (su.floor && su.floor !== 'TBC' ? ' · ' + su.floor + ' floor' : '')) : `no ${beds}-bed in this selection`)}
-        ${kpi('Per m²', su ? fmt(su.ppm) + '<small>MAD</small>' : '—', su ? (su.pricedM2 ? `${su.m2} m², terrace at half price` : `${su.m2} m²`) : '')}
+        ${kpi('Price', su ? `<span class="${su.ppmWas ? 'disc' : ''}">${fmt(pfrom)}</span><small>MAD</small>` : '—', su ? (su.ppmWas ? `<s>${fmt(priceWas(su))}</s> <span class="dtag">AAFER discount</span>` : esc(su.label.split(' + ')[0] + (su.floor && su.floor !== 'TBC' ? ' · ' + su.floor + ' floor' : ''))) : `no ${beds}-bed in this selection`, su && su.ppmWas ? 'disck' : '')}
+        ${kpi('Per m²', su ? `<span class="${su.ppmWas ? 'disc' : ''}">${fmt(su.ppm)}</span><small>MAD</small>` : '—', su ? (su.ppmWas ? `<s>${fmt(su.ppmWas)}</s> · ${su.m2} m²${su.floor && su.floor !== 'TBC' ? ' · ' + su.floor + ' floor' : ''}` : su.pricedM2 ? `${su.m2} m², terrace at half price` : `${su.m2} m²`) : '')}
         ${kpi('Avg income / yr', A ? fmt(A.rev) + '<small>MAD</small>' : '—', A ? `${A.n} listing${A.n > 1 ? 's' : ''} booked ${ACTIVE}%+` : 'listings soon', 'ok')}
         ${kpi('Avg gross yield', A && pfrom ? pct(A.rev / pfrom) : '—', A && pfrom ? `on ${fmt(pfrom)} MAD` : '', 'acc')}
         ${kpi('Avg occupancy', A ? Math.round(A.occ) + '%' : '—', A ? `rate ${fmt(A.adr)} MAD` : '')}
-        ${kpi('Listings', String(cs.length), T && T.top ? `${T.top.n} well-managed (${TOP}%+)` : '')}
+        ${(() => { const nc = A && su ? netCalc(A.rev, p, su, MG()) : null; return kpi('Est. net yield', nc && pfrom ? pct(nc.net / pfrom) : '—', nc ? `${fmt(nc.net)} MAD / yr after costs` : '', 'ok'); })()}
       </div>
       ${tierRow}
       ${cs.length ? `
@@ -226,6 +254,9 @@
           <div class="seg" data-sort>${[['revenue', 'Income'], ['occ', 'Occ.'], ['adr', 'Rate']].map(([kk, l]) => `<button data-s="${kk}" aria-pressed="${st.sort === kk}">${l}</button>`).join('')}</div></div></div>
           <div class="chart" id="bar_${p.key}" style="height:${Math.max(220, cs.length * 56 + 40)}px"></div>${viewCmp(cs)}</div>
       </div>
+      ${D.net && su ? `<div class="panel netp"><div class="ph"><h3>Net income <span class="hint">estimate for the scenario above · before income tax</span></h3>
+        <div class="seg" data-mgmt>${D.net.mgmtOptions.map((m) => `<button data-mg="${m}" aria-pressed="${m === st.mgmt}">${m ? `Co-host ${m}%` : 'Self-managed'}</button>`).join('')}</div></div>
+        <div class="netg"><div data-netlines></div><div class="netsum" data-netsum></div></div></div>` : ''}
       <div class="grid2">
         <div class="panel"><h3>Nightly rate × occupancy <span class="hint">bubble = income</span></h3><div class="chart" id="sc_${p.key}" style="height:320px"></div></div>
         <div class="panel"><div class="ph"><h3>By month <span class="hint">approx.</span></h3>
@@ -240,6 +271,7 @@
     // controls
     const seg = (sel, attr, key) => el.querySelector(sel)?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; st[key] = bt.dataset[attr]; $$(`${sel} button`, el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p); });
     seg('[data-filter]', 'f', 'filter'); seg('[data-sort]', 's', 'sort'); seg('[data-metric]', 'm', 'metric');
+    el.querySelector('[data-mgmt]')?.addEventListener('click', (e) => { const bt = e.target.closest('button[data-mg]'); if (!bt) return; st.mgmt = +bt.dataset.mg; $$('[data-mgmt] button', el).forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); drawProject(p, true); });
     el.querySelector('[data-units]')?.addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt || +bt.dataset.u === st.unit) return; st.unit = +bt.dataset.u; renderProject(p); drawProject(p); });
     el.querySelector('.presets').addEventListener('click', (e) => {
       const bt = e.target.closest('[data-preset]'); if (!bt) return;
@@ -263,6 +295,13 @@
       $('[data-scale]', el).innerHTML = `<div class="track">${ys.map((x) => `<span class="pin ${x.top ? 'top' : ''}" style="left:${x.y / maxY * 100}%" title="${esc(x.s)}: ${pct(x.y)}"></span>`).join('')}<span class="pin me" style="left:${inc / pr / maxY * 100}%"></span></div>
       <div class="scalelbl"><span>0%</span><span>● listings · <b style="color:${C.accent}">◆</b> you</span><span>${pct(maxY, 0)}</span></div>`;
     } else $('[data-scale]', el).innerHTML = '';
+    const nl = $('[data-netlines]', el);
+    if (nl && u) {
+      const nc = netCalc(inc, p, u, st.mgmt);
+      nl.innerHTML = `<table class="nett"><tr><td>Income (scenario)</td><td class="r mono ok">${fmt(inc)}</td><td></td></tr>${nc.lines.map(([l, v, n]) => `<tr><td>${l}</td><td class="r mono">− ${fmt(v)}</td><td class="nn">${n}</td></tr>`).join('')}<tr class="tot"><td>Net income / yr</td><td class="r mono ok">${fmt(nc.net)}</td><td></td></tr></table>`;
+      $('[data-netsum]', el).innerHTML = `<div class="lbl">Est. net yield</div><div class="big ok mono">${pct(nc.net / pr)}</div><div class="lbl">${fmt(nc.net)} MAD / yr · ${fmt(nc.net / 12)} MAD / month</div>
+        <div class="netbar"><i style="width:${Math.max(0, nc.net / inc * 100).toFixed(0)}%"></i></div><div class="nn">${Math.round(nc.net / inc * 100)}% of income stays after costs · gross ${pct(inc / pr)}</div>`;
+    }
     const sc = charts['sc_' + p.key];
     if (calcOnly && sc) { sc.setOption({ series: [{}, { data: [[st.adr, st.occ, inc]] }] }); const bc = charts['bar_' + p.key]; if (bc && st.sort === 'revenue') bc.setOption({ series: [{ markLine: markLine(inc) }] }); return; }
     // bar chart
@@ -366,15 +405,16 @@
 
   function renderCosts() {
     const X = D.costs, base = X.lines.reduce((s, l) => s + l[1], 0);
-    const card = (c, id) => `<div class="panel cost"><div class="tag">${esc(c.title)}</div><div class="big acc mono">±${(Math.round((base + c.agency) * 2) / 2)}%</div><div class="lbl">on top of the price</div>
+    const tot = (c) => Math.round(((c.notaryAllIn || base) + c.agency) * 2) / 2;
+    const card = (c, id) => `<div class="panel cost"><div class="tag">${esc(c.title)}</div><div class="big acc mono">±${tot(c)}%</div><div class="lbl">on top of the price${c.notaryAllIn ? ` · <span class="disc">notary, registration &amp; land registry all-in ${c.notaryAllIn}%</span> <s>±${c.notaryWas}%</s> <span class="dtag">AAFER discount</span> + agency ${c.agency}%` : ''}</div>
       <div class="chart" id="${id}" style="height:120px"></div><ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>`;
     $('[data-panel="costs"]').innerHTML = `<div class="grid2">${card(X.offplan, 'costOff')}${card(X.ready, 'costReady')}</div>`;
   }
   function drawCosts() {
     const X = D.costs;
     [['costOff', X.offplan], ['costReady', X.ready]].forEach(([id, c]) => {
-      const parts = [...X.lines, ['Agency fee', c.agency]];
-      chart(id, { color: [C.green, C.mid, C.gold, C.sage, C.accent], tooltip: { ...tip, formatter: (d) => `${d.seriesName}: ${d.value}%` }, legend: { bottom: 0, textStyle: { fontSize: 11, color: C.muted }, itemWidth: 10, itemHeight: 10 },
+      const parts = c.notaryAllIn ? [['Notary, registration & land registry (all-in, AAFER discount)', c.notaryAllIn], ['Agency fee', c.agency]] : [...X.lines, ['Agency fee', c.agency]];
+      chart(id, { color: c.notaryAllIn ? ['#3d8b3d', C.accent] : [C.green, C.mid, C.gold, C.sage, C.accent], tooltip: { ...tip, formatter: (d) => `${d.seriesName}: ${d.value}%` }, legend: { bottom: 0, textStyle: { fontSize: 11, color: C.muted }, itemWidth: 10, itemHeight: 10 },
         grid: { left: 0, right: 0, top: 10, bottom: 40 }, xAxis: { type: 'value', show: false, max: 10 }, yAxis: { type: 'category', show: false, data: [''] },
         series: parts.map(([n, v]) => ({ name: n, type: 'bar', stack: 's', barWidth: 26, data: [v], label: { show: v >= 1, formatter: v + '%', color: '#fff', fontFamily: 'DM Mono', fontSize: 11 } })) });
     });
@@ -384,7 +424,7 @@
       <div class="def"><b>Nightly rate</b><span>Average price per booked night.</span></div><div class="def"><b>Occupancy</b><span>Share of nights booked.</span></div>
       <div class="def"><b>Income / yr</b><span>Estimate for a full year.</span></div><div class="def"><b>Gross yield</b><span>Income ÷ price, before costs.</span></div>
       <div class="def"><b>Well-managed</b><span>Listings booked ${TOP}%+ of nights.</span></div><div class="def"><b>Overview averages</b><span>Average of the listings booked ${ACTIVE}%+ of nights, same rule for every project. With 1- and 2-bed apartments: the average of both.</span></div><div class="def"><b>By month</b><span>Dec 2025 – Nov 2026, approximate.</span></div>
-      <div class="def"><b>Comparables</b><span>Same street or a few minutes’ walk, same bedrooms, active 12 months.</span></div><div class="def"><b>Sources</b><span>Comparable listings on Airbnb · AAFER Immobilier, Dec 2026. Not guaranteed.</span></div></div>`;
+      <div class="def"><b>Est. net yield</b><span>Income minus running costs, ÷ price; before income tax. Assumed: Airbnb fee ${D.net ? D.net.platformPct : 3}%, co-host ${D.net ? D.net.mgmtDefault : 15}%, cleaning ${D.net ? D.net.cleaningPct : 4}%, maintenance ${D.net ? D.net.maintenancePct : 2}%, utilities, service charges, insurance and local taxes.</span></div><div class="def"><b>Comparables</b><span>Same street or a few minutes’ walk, same bedrooms, active 12 months.</span></div><div class="def"><b>Sources</b><span>Comparable listings on Airbnb · AAFER Immobilier, Dec 2026. Not guaranteed.</span></div></div>`;
   }
 
   let mapDone = false;
