@@ -1,4 +1,5 @@
 import type { TaalContent } from './types';
+import homeHero from '../../assets/home/villa-bogen-atlas-avond.jpg';
 
 export const fr: TaalContent = {
   home: {
@@ -7,7 +8,7 @@ export const fr: TaalContent = {
     eyebrow: 'International real estate advisory · Maroc',
     h1: 'Acheter et investir dans<br /><em>l’immobilier au Maroc</em>',
     sub: 'Maghreb Estates accompagne les acheteurs et investisseurs internationaux dans l’immobilier au Maroc. Grâce à notre connaissance du marché local, à l’analyse de données et à une due diligence professionnelle, nous vous aidons à prendre de meilleures décisions d’achat et d’investissement.',
-    image: '/images/villa4.jpg',
+    image: homeHero,
     trust: ['Conseil à l’achat', 'Analyse d’investissement', 'Due diligence', 'Données de marché', 'Accompagnement au Maroc'],
     heroCtas: ['advies', 'objectanalyse'],
     blokken: [

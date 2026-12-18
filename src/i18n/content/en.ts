@@ -1,4 +1,5 @@
 import type { TaalContent } from './types';
+import homeHero from '../../assets/home/villa-bogen-atlas-avond.jpg';
 
 export const en: TaalContent = {
   home: {
@@ -7,7 +8,7 @@ export const en: TaalContent = {
     eyebrow: 'International real estate advisory · Morocco',
     h1: 'Buying and investing in<br /><em>property in Morocco</em>',
     sub: 'Maghreb Estates advises international buyers and investors on property in Morocco. With local market knowledge, data analysis and professional due diligence, we help you make better purchase and investment decisions.',
-    image: '/images/villa4.jpg',
+    image: homeHero,
     trust: ['Purchase advice', 'Investment analysis', 'Due diligence', 'Market data', 'Guidance in Morocco'],
     heroCtas: ['advies', 'objectanalyse'],
     blokken: [

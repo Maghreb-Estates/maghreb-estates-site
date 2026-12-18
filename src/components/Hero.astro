@@ -6,6 +6,9 @@
 // Beeldkeuze — alleen foto's van bestaand vastgoed:
 // In gebruik zijn residentie-appartementen.webp, villa3.jpg, villa4.jpg en
 // villa5.jpg. Dat zijn alle vier foto's, geen renders.
+// De homepage (alle talen) gebruikt src/assets/home/villa-bogen-atlas-avond.jpg
+// (2000x1116, aangeleverd december 2026): scherper dan villa4.jpg (1280 px
+// breed, wazig op een groot scherm) en via de import met srcset.
 // De 3D-renders apt2.jpg, villa1.jpg en villa2.jpg staan nog wel in
 // public/images maar worden bewust nergens meer gebruikt: op een pagina over
 // bestaande bouw wekt een render de indruk dat een bestaand pand wordt
@@ -32,12 +35,15 @@ interface Props {
   sub?: string;
   image?: string | ImageMetadata;
   compact?: boolean;
+  /** 'licht' = minder donkere overlay, voor een foto die zelf al donker is
+   *  (avondfoto). De standaard-overlay is gemaakt voor lichte daglichtfoto's. */
+  overlay?: 'standaard' | 'licht';
   ctas?: Cta[];
   trust?: string[];
 }
 const {
   eyebrow, title, sub, image = '/images/villa5.jpg',
-  compact = false, ctas = [], trust = [],
+  compact = false, overlay = 'standaard', ctas = [], trust = [],
 } = Astro.props;
 
 const foto = typeof image === 'string'
@@ -45,7 +51,7 @@ const foto = typeof image === 'string'
   : await getImage({ src: image, widths: [640, 960, image.width].filter((w) => w <= image.width), format: 'webp' })
       .then((r) => ({ src: r.src, srcset: r.srcSet.attribute, sizes: '100vw' }));
 ---
-<section class={`hero ${compact ? 'hero--compact' : ''}`}>
+<section class:list={['hero', compact && 'hero--compact', overlay === 'licht' && 'hero--licht']}>
   <img class="hero__bg" src={foto.src} srcset={foto.srcset} sizes={foto.sizes} alt="" fetchpriority="high" />
   <div class="hero__overlay"></div>
   <div class="container">

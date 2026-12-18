@@ -17,7 +17,8 @@ interface Props {
   description: string;
   /** Pad zonder domein, bv. "/huis-kopen-marokko/". Default = huidige pagina. */
   path?: string;
-  image?: string;
+  /** og:image — pad uit public/ of een geïmporteerde foto uit src/assets. */
+  image?: string | ImageMetadata;
   /** Extra JSON-LD objecten (FAQPage, Service, Article, BreadcrumbList...) */
   schema?: object[];
   noindex?: boolean;
@@ -39,7 +40,7 @@ const {
 
 const pad = Astro.props.path ?? Astro.url.pathname;
 const canonical = new URL(pad, site.url).href;
-const ogImageAbs = new URL(image, site.url).href;
+const ogImageAbs = new URL(typeof image === 'string' ? image : image.src, site.url).href;
 const rtl = isRtl(taal);
 
 // hreflang: alleen op pagina's die daadwerkelijk vertaald zijn. Alternates
@@ -132,7 +133,13 @@ const allSchema = [orgSchema, ...schema];
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageAbs} />
 
-    <link rel="icon" type="image/png" href="/images/logo.png" />
+    {/* Favicon: het ME-monogram (vierkant). Het brede woordlogo hoort hier niet,
+        dat wordt in een vierkant geperst en vervormd. Google toont in de
+        zoekresultaten een icoon dat een veelvoud van 48 px is (48 of 192). */}
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

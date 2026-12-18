@@ -160,6 +160,23 @@ em { font-style: italic; color: var(--green-mid); }
     rgba(28,46,29,0.38) 100%
   );
 }
+/* Lichtere overlay voor een foto die zelf al donker is (de avondfoto op de
+   homepage). De standaard-overlay maakt zo'n foto modderig; deze houdt de
+   tekstkolom leesbaar en laat het warme licht rechts zien. */
+.hero--licht .hero__overlay {
+  background: linear-gradient(
+    to right,
+    rgba(28,46,29,0.74) 0%,
+    rgba(28,46,29,0.58) 45%,
+    rgba(28,46,29,0.30) 72%,
+    rgba(28,46,29,0.08) 100%
+  );
+}
+/* Op een smal scherm loopt de tekst over de volle breedte: dan een egale laag. */
+@media (max-width: 768px) {
+  .hero--licht .hero__overlay,
+  .rtl .hero--licht .hero__overlay { background: rgba(28,46,29,0.62); }
+}
 /* .hero is een flexbox, dus de container is een flex-item. Zonder min-width:0
    kan die niet onder zijn min-content krimpen en duwt een lang CTA-label of
    woord de hele pagina breder dan de viewport. */
@@ -412,7 +429,7 @@ details.faq__item summary::-webkit-details-marker { display: none; }
 .personen { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
 .persoon { display: flex; gap: 20px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
 .persoon__foto { width: 92px; height: 92px; border-radius: 50%; background: var(--cream-dark); border: 1px solid var(--border); flex-shrink: 0; object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-muted); text-align: center; }
-img.persoon__foto { object-position: center top; }
+img.persoon__foto { object-position: center 30%; }
 .persoon h3 { margin-bottom: 2px; }
 .persoon__rol { font-size: 13px; color: var(--green-mid); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 8px; }
 .persoon p { font-size: 14.5px; color: var(--text-muted); margin-bottom: 10px; }
@@ -630,6 +647,17 @@ table.compare tr:last-child td, table.compare tr:last-child th { border-bottom: 
     rgba(28,46,29,0.58) 70%,
     rgba(28,46,29,0.38) 100%
   );
+}
+@media (min-width: 769px) {
+  .rtl .hero--licht .hero__overlay {
+    background: linear-gradient(
+      to left,
+      rgba(28,46,29,0.74) 0%,
+      rgba(28,46,29,0.58) 45%,
+      rgba(28,46,29,0.30) 72%,
+      rgba(28,46,29,0.08) 100%
+    );
+  }
 }
 
 /* Lijsten met een vinkje of nummer: marker naar rechts. */

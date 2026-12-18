@@ -52,11 +52,15 @@ export const waLink = (bericht = '', nummer = site.whatsapp) =>
 // TODO: LinkedIn-URL toevoegen zodra bekend.
 // Het portret staat op 900x1350 (2:3). Het origineel op volle resolutie staat
 // in ../fotos-aangeleverd/portretten-origineel/.
+// `fotoRond` is een vierkante uitsnede rond het gezicht (400x400) voor de kleine
+// ronde avatar op Over ons. Het staande portret in een cirkel van 92 px toont
+// anders vooral muur, met het gezicht klein en laag in beeld.
 export const team = [
   {
     naam: 'Ayoub Douider',
     rol: 'Founder & Real Estate Advisor',
     foto: '/images/ayoub.jpg',
+    fotoRond: '/images/ayoub-rond.jpg',
     telefoon: '+212 6 69 72 53 95',
     telefoonHref: '+212669725395',
     whatsapp: '31683498715',
