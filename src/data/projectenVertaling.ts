@@ -130,67 +130,6 @@ const projectVertaling: Record<string, Record<VertaalTaal, ProjectVertaling>> = 
     },
   },
 
-  // ── NEST ──────────────────────────────────────────────────────────────────
-  nest: {
-    en: {
-      kort: 'Modern two-bedroom apartments on Route de Rabat in Tangier, in a secure residence with landscaped courtyards, a pool and underground parking.',
-      intro: 'Nest is a modern apartment residence on Route de Rabat in Tangier. It is designed as a gated, secure residential campus with landscaped courtyards, a pool and underground parking. The apartments have two bedrooms and two bathrooms. Maghreb Estates guides international buyers through the purchase and the due diligence of this project.',
-      omschrijving: [
-        'The project consists of several buildings in an R+4/R+5 layout, grouped around green courtyards with a pool and a separate children’s pool. The architecture is clean and contemporary, with balconies on the apartments and a strong focus on the shared outdoor space.',
-        'The residence is secured with controlled access and surveillance cameras, and has a concierge, a lift and an underground parking garage. The apartments have two bedrooms and two bathrooms, with living areas between roughly 68 and 82 m².',
-        'Tangier is one of the fastest-growing cities in Morocco and strongly connected to the northern diaspora. We help you choose the right apartment, verify the title deed and the contract, and guide the transfer — entirely remotely if needed.',
-      ],
-      kenmerken: [
-        { label: 'City', waarde: 'Tangier (Route de Rabat)' },
-        { label: 'Type', waarde: 'Apartments — 2 bedrooms, 2 bathrooms' },
-        { label: 'Living area', waarde: 'Approx. 68–82 m²' },
-        { label: 'Layout', waarde: 'Secure residence, R+4/R+5' },
-      ],
-      voorzieningen: ['Secure residence with controlled access', 'Surveillance cameras and concierge', 'Landscaped courtyards and green areas', 'Pool and separate children’s pool', 'Underground parking garage', 'Lift and balcony'],
-      woningtypen: [{ type: 'Apartment — 2 bedrooms', details: '2 bathrooms, approx. 68–82 m², with balcony' }],
-      ligging: 'Nest lies on Route de Rabat in Tangier, an arterial road with substantial new development south of the centre. We are happy to discuss the exact position within the district in person.',
-      prijsPerM2Tekst: 'Guide price from approx. 11,000 MAD per m² (according to the developer)',
-    },
-    fr: {
-      kort: 'Appartements modernes de deux chambres route de Rabat à Tanger, dans une résidence sécurisée avec patios paysagers, piscine et parking souterrain.',
-      intro: 'Nest est une résidence d’appartements moderne route de Rabat à Tanger. Elle est conçue comme un campus résidentiel fermé et sécurisé, avec des patios paysagers, une piscine et un parking souterrain. Les appartements comptent deux chambres et deux salles de bains. Maghreb Estates accompagne les acheteurs internationaux dans l’achat et la vérification du dossier de ce projet.',
-      omschrijving: [
-        'Le projet se compose de plusieurs bâtiments en R+4/R+5, regroupés autour de patios verdoyants avec une piscine et une pataugeoire séparée. L’architecture est épurée et contemporaine, avec des balcons aux appartements et une grande attention portée aux espaces extérieurs communs.',
-        'La résidence est sécurisée par un accès contrôlé et des caméras de surveillance, et dispose d’un concierge, d’un ascenseur et d’un parking souterrain. Les appartements comptent deux chambres et deux salles de bains, avec des surfaces habitables comprises entre environ 68 et 82 m².',
-        'Tanger est l’une des villes à la croissance la plus rapide du Maroc, fortement liée à la diaspora du nord. Nous vous aidons à choisir le bon appartement, vérifions le titre foncier et le contrat, et accompagnons la transaction — entièrement à distance si nécessaire.',
-      ],
-      kenmerken: [
-        { label: 'Ville', waarde: 'Tanger (route de Rabat)' },
-        { label: 'Type', waarde: 'Appartements — 2 chambres, 2 salles de bains' },
-        { label: 'Surface habitable', waarde: 'Env. 68–82 m²' },
-        { label: 'Configuration', waarde: 'Résidence sécurisée, R+4/R+5' },
-      ],
-      voorzieningen: ['Résidence sécurisée à accès contrôlé', 'Caméras de surveillance et concierge', 'Patios paysagers et espaces verts', 'Piscine et pataugeoire séparée', 'Parking souterrain', 'Ascenseur et balcon'],
-      woningtypen: [{ type: 'Appartement — 2 chambres', details: '2 salles de bains, env. 68–82 m², avec balcon' }],
-      ligging: 'Nest se situe route de Rabat à Tanger, un axe en fort développement au sud du centre. Nous évoquons volontiers la localisation exacte au sein du quartier lors d’un échange.',
-      prijsPerM2Tekst: 'Prix indicatif à partir d’environ 11 000 MAD/m² (selon le promoteur)',
-    },
-    ar: {
-      kort: 'شقق عصرية بغرفتَي نوم في طريق الرباط بطنجة، ضمن إقامة مؤمّنة بأفنية منسّقة ومسبح ومرآب تحت الأرض.',
-      intro: 'Nest إقامة سكنية عصرية في طريق الرباط بطنجة. صُمّمت كمجمّع سكني مغلق ومؤمّن، بأفنية منسّقة ومسبح ومرآب تحت الأرض. تضم الشقق غرفتَي نوم وحمّامين. ترافق Maghreb Estates المشترين الدوليين في شراء هذا المشروع والتحقق من ملفه.',
-      omschrijving: [
-        'يتكوّن المشروع من عدة مبانٍ بنظام R+4/R+5، مجمّعة حول أفنية خضراء بها مسبح ومسبح منفصل للأطفال. الطراز المعماري نظيف وعصري، بشرفات في الشقق واهتمام كبير بالمساحات الخارجية المشتركة.',
-        'الإقامة مؤمّنة بدخول مُراقَب وكاميرات مراقبة، وبها حارس ومصعد ومرآب تحت الأرض. تضم الشقق غرفتَي نوم وحمّامين، بمساحات سكنية بين نحو 68 و82 م².',
-        'طنجة من أسرع مدن المغرب نمواً وترتبط بقوة بجالية الشمال. نساعدك في اختيار الشقة المناسبة، ونتحقق من الرسم العقاري والعقد، ونرافق نقل الملكية — كلياً عن بُعد عند الحاجة.',
-      ],
-      kenmerken: [
-        { label: 'المدينة', waarde: 'طنجة (طريق الرباط)' },
-        { label: 'النوع', waarde: 'شقق — غرفتا نوم، حمّامان' },
-        { label: 'المساحة السكنية', waarde: 'نحو 68–82 م²' },
-        { label: 'التصميم', waarde: 'إقامة مؤمّنة، R+4/R+5' },
-      ],
-      voorzieningen: ['إقامة مؤمّنة بدخول مُراقَب', 'كاميرات مراقبة وحارس', 'أفنية منسّقة ومساحات خضراء', 'مسبح ومسبح منفصل للأطفال', 'مرآب تحت الأرض', 'مصعد وشرفة'],
-      woningtypen: [{ type: 'شقة — غرفتا نوم', details: 'حمّامان، نحو 68–82 م²، مع شرفة' }],
-      ligging: 'يقع Nest في طريق الرباط بطنجة، محور يشهد تطويراً كبيراً جنوب المركز. يسعدنا مناقشة الموقع الدقيق داخل الحي شخصياً.',
-      prijsPerM2Tekst: 'سعر تقريبي ابتداءً من نحو 11.000 درهم للمتر المربع (حسب المطوّر)',
-    },
-  },
-
   // Partner Groupe AAFER Immobilier — zie projectenVertalingAafer.ts
   ...aaferVertaling,
   ...allaliVertaling,
