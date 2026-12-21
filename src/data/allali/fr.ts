@@ -77,41 +77,6 @@ export const fr: Record<string, ProjectVertaling> = {
     ligging: 'Life City se situe dans le quartier La Ferme, sur la route côtière 322, à Zenata Éco-Cité, entre Casablanca et Mohammedia. La mer est à quelques minutes et la ville nouvelle compte plus de 400 hectares de parcs et d’espaces verts. Casablanca et Mohammedia sont rapidement accessibles.',
   },
 
-  mocean: {
-    kort: 'Résidence en livraison immédiate à Mohammedia, à deux minutes de la plage de Mannesmann, avec piscine et salle de sport — appartements de 1 à 3 chambres.',
-    intro: 'M’Ocean est une résidence sécurisée à Mohammedia, à environ deux minutes de la plage de Mannesmann. Selon le promoteur, les appartements sont en livraison immédiate. Maghreb Estates vous accompagne dans le choix d’un appartement, la vérification du dossier et le transfert de propriété.',
-    omschrijving: [
-      'La résidence dispose d’une piscine extérieure, de jardins, d’un espace de jeux et de loisirs et d’une salle de sport bien équipée, dans un cadre verdoyant sécurisé 24h/24. Un parking en sous-sol est disponible et la gestion est assurée par un syndic professionnel.',
-      'Les appartements comptent une à trois chambres, pour une surface habitable d’environ 52 à 111 m², avec cuisine équipée et finitions haut standing. Le promoteur mentionne une vue sur mer ; elle varie selon l’étage et l’orientation. Des locaux commerciaux d’environ 27 à 46 m² sont également proposés.',
-      'Les appartements étant prêts à être livrés, vous voyez ce que vous achetez et pouvez rapidement les occuper ou les louer. La proximité de la plage rend M’Ocean intéressante pour un usage personnel, une résidence d’été ou la location. Au préalable, nous vérifions le titre foncier de chaque appartement, le contrat de vente et les charges de syndic.',
-    ],
-    kenmerken: [
-      { label: 'Ville', waarde: 'Mohammedia (Mannesmann)' },
-      { label: 'Type', waarde: 'Appartements — 1 à 3 chambres' },
-      { label: 'Surface habitable', waarde: 'Env. 52–111 m²' },
-      { label: 'Statut', waarde: 'Livraison immédiate' },
-      { label: 'Plage', waarde: 'Env. 2 minutes (Mannesmann)' },
-      { label: 'Prix', waarde: 'Sur demande' },
-    ],
-    voorzieningen: [
-      'Piscine extérieure et jardins',
-      'Salle de sport',
-      'Espace de jeux et de loisirs',
-      'À environ 2 minutes de la plage de Mannesmann',
-      'Cuisines équipées',
-      'Parking en sous-sol',
-      'Syndic professionnel',
-      'Sécurité 24h/24 et 7j/7',
-    ],
-    woningtypen: [
-      { type: 'Appartement — 1 chambre', details: 'env. 52–58 m²' },
-      { type: 'Appartement — 2 chambres', details: 'env. 58–80 m²' },
-      { type: 'Appartement — 3 chambres', details: 'env. 92–111 m²' },
-      { type: 'Local commercial', details: 'env. 27,5 à 46 m²' },
-    ],
-    ligging: 'M’Ocean se situe dans le quartier Mannesmann à Mohammedia, à environ deux minutes de la plage. Le centre de Mohammedia, avec ses commerces et services, est tout proche, et Casablanca est facilement accessible.',
-  },
-
   'rosa-parc': {
     kort: 'Résidence d’habitation et de commerces en livraison immédiate au centre de Mohammedia, près du Parc Floral — appartements de 1 à 3 chambres et locaux commerciaux.',
     intro: 'Rosa Parc est un ensemble résidentiel et commercial sur la Place Mohammed V, au centre de Mohammedia et tout près du Parc Floral. Selon le promoteur, les appartements sont en livraison immédiate. Maghreb Estates vous accompagne dans le choix, la vérification du dossier et le transfert de propriété.',

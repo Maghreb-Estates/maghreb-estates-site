@@ -8,10 +8,10 @@
 //
 // Bron: allali.ma (projectdata zoals hun eigen projectpagina's die laden,
 // peildatum 25-11-2026). Weggelaten: Natura Living en Le Joyau du Parc (bij de
-// bron "Entièrement commercialisé", dus uitverkocht) en Fdala Business Center
-// (staat bij de bron verborgen). Oppervlakten zijn de voorbeeldunits die de
-// bron per type toont; waar de brondata niet eenduidig is (Rosa Parc) zijn ze
-// weggelaten. Geen prijzen gepubliceerd door de bron → "Op aanvraag".
+// bron "Entièrement commercialisé", dus uitverkocht), Fdala Business Center
+// (staat bij de bron verborgen) en M’Ocean (uitverkocht, december 2026).
+// Oppervlakten zijn de voorbeeldunits die de bron per type toont; waar de
+// brondata niet eenduidig is (Rosa Parc) zijn ze weggelaten. Geen prijzen gepubliceerd door de bron → "Op aanvraag".
 // Teksten zijn eigen herschrijvingen, geen vertaling van de bron.
 // Beelden zijn renders/foto's van Allali, lokaal gehost.
 // De naam van de partner wordt bewust niet publiek getoond (geen developer-veld).
@@ -151,64 +151,6 @@ export const allaliProjecten: Project[] = [
         'Life City ligt in de wijk La Ferme aan de kustweg (route côtière 322) in Zenata Eco-Cité, tussen Casablanca en Mohammedia. De zee ligt op enkele minuten en de nieuwe stad telt ruim 400 hectare parken en groenzones. Casablanca en Mohammedia zijn snel bereikbaar.',
       mapsQuery: '33.6545362,-7.4721145',
       bron: bron('life-city'),
-      hero: g[0], thumb: g[0], galerij: g,
-    };
-  })(),
-
-  // ── M’OCEAN — Mohammedia, Mannesmann ──────────────────────────────────────
-  (() => {
-    const g = [
-      foto('mocean/mocean-mohammedia-gevel.jpg', 'Gevel van de residentie M’Ocean in Mohammedia'),
-      foto('mocean/mocean-mohammedia-woonkamer.jpg', 'Woon- en eetkamer van een appartement in M’Ocean'),
-      foto('mocean/mocean-mohammedia-woon-eetkamer.jpg', 'Lichte woonkamer met eethoek in M’Ocean'),
-      foto('mocean/mocean-mohammedia-slaapkamer.jpg', 'Slaapkamer met balkon en zicht richting zee in M’Ocean'),
-      foto('mocean/mocean-mohammedia-keuken.jpg', 'Ingerichte keuken in een appartement van M’Ocean'),
-      foto('mocean/mocean-mohammedia-badkamer.jpg', 'Badkamer in een appartement van M’Ocean'),
-    ];
-    return {
-      slug: 'mocean',
-      naam: 'M’Ocean',
-      stad: 'mohammedia',
-      stadNaam: 'Mohammedia',
-      regio: 'Casablanca-Settat',
-      wijk: 'Mannesmann',
-      types: ['Appartementen', 'Handelsruimten'],
-      kort: 'Direct leverbare residentie in Mohammedia, op twee minuten van het strand van Mannesmann, met zwembad en sportzaal — appartementen met 1 tot 3 slaapkamers.',
-      intro:
-        'M’Ocean is een beveiligde woonresidentie in Mohammedia, op ongeveer twee minuten van het strand van Mannesmann. Volgens de ontwikkelaar zijn de appartementen direct leverbaar. Maghreb Estates begeleidt u bij de keuze van een appartement, de dossiercontrole en de overdracht.',
-      omschrijving: [
-        'De residentie beschikt over een buitenzwembad, tuinen, een speel- en ontspanningsruimte en een goed uitgeruste sportzaal, in een groene omgeving met 24-uursbeveiliging. Er is een ondergrondse parkeergarage en het beheer ligt bij een professionele syndicus.',
-        'De appartementen hebben één tot drie slaapkamers, met een woonoppervlak van circa 52 tot 111 m², een ingerichte keuken en een afwerking in het hogere segment. De ontwikkelaar vermeldt zeezicht; in hoeverre dat geldt, verschilt per verdieping en oriëntatie. Daarnaast zijn er handelsruimten van circa 27 tot 46 m².',
-        'Omdat de appartementen direct leverbaar zijn, ziet u wat u koopt en kunt u het appartement snel gebruiken of verhuren. De ligging bij het strand maakt M’Ocean interessant voor eigen gebruik, een zomerverblijf of verhuur. Wij controleren vooraf de eigendomstitel per appartement, het koopcontract en de kosten van de syndicus.',
-      ],
-      kenmerken: [
-        { label: 'Stad', waarde: 'Mohammedia (Mannesmann)' },
-        { label: 'Type', waarde: 'Appartementen — 1 tot 3 slaapkamers' },
-        { label: 'Woonoppervlak', waarde: 'Circa 52–111 m²' },
-        { label: 'Status', waarde: 'Direct leverbaar' },
-        { label: 'Strand', waarde: 'Circa 2 minuten (Mannesmann)' },
-        { label: 'Prijs', waarde: 'Op aanvraag' },
-      ],
-      voorzieningen: [
-        'Buitenzwembad en tuinen',
-        'Sportzaal',
-        'Speel- en ontspanningsruimte',
-        'Op circa 2 minuten van het strand van Mannesmann',
-        'Ingerichte keukens',
-        'Ondergrondse parkeergarage',
-        'Professionele syndicus',
-        'Beveiliging 24/7',
-      ],
-      woningtypen: [
-        { type: 'Appartement — 1 slaapkamer', details: 'circa 52–58 m²' },
-        { type: 'Appartement — 2 slaapkamers', details: 'circa 58–80 m²' },
-        { type: 'Appartement — 3 slaapkamers', details: 'circa 92–111 m²' },
-        { type: 'Handelsruimte', details: 'circa 27,5 tot 46 m²' },
-      ],
-      ligging:
-        'M’Ocean ligt in de wijk Mannesmann in Mohammedia, op ongeveer twee minuten van het strand. Het centrum van Mohammedia met winkels en voorzieningen ligt dichtbij, en Casablanca is goed bereikbaar.',
-      mapsQuery: '33.707648,-7.373687',
-      bron: bron('mocean'),
       hero: g[0], thumb: g[0], galerij: g,
     };
   })(),

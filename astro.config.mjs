@@ -58,6 +58,11 @@ const redirects = {
       ]),
     ),
   ),
+  // M’Ocean uitverkocht → stadspagina Mohammedia (blijft bestaan via Tangerine, Life City en Rosa Parc)
+  '/aanbod/mohammedia/mocean/': '/aanbod/mohammedia/',
+  ...Object.fromEntries(
+    ['en', 'fr', 'ar'].map((l) => [`/${l}/properties/mohammedia/mocean/`, `/${l}/properties/mohammedia/`]),
+  ),
 };
 
 // URL's die niet in de sitemap horen: de geredirecte oude URL's (voorkomt dat
