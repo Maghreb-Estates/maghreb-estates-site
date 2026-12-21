@@ -21,14 +21,6 @@ import { honestProjecten } from './projectenHonest';
 import { lysProjecten } from './projectenLys';
 import { lamineProjecten } from './projectenLamine';
 
-// -- Nest (Tanger · Route de Rabat) -----------------------------------------
-import nestGevel from '../assets/aanbod/nest/nest-tanger-gevel-schemering.jpg';
-import nestStraat from '../assets/aanbod/nest/nest-tanger-straatbeeld-schemering.jpg';
-import nestTuinZwembad from '../assets/aanbod/nest/nest-tanger-binnentuin-zwembad.jpg';
-import nestZwembad from '../assets/aanbod/nest/nest-tanger-zwembad.jpg';
-import nestTuinLucht from '../assets/aanbod/nest/nest-tanger-binnentuin-luchtfoto.jpg';
-import nestMasterplan from '../assets/aanbod/nest/nest-tanger-masterplan-luchtfoto.jpg';
-
 // -- Le Domaine d'Achakar (Tanger · Achakar) --------------------------------
 import daLucht from '../assets/aanbod/domaine-achakar/domaine-achakar-tanger-luchtfoto-kust.jpg';
 import daVillaZwembad from '../assets/aanbod/domaine-achakar/domaine-achakar-tanger-villa-zwembad-oceaan.jpg';
@@ -172,57 +164,6 @@ export const projecten: Project[] = [
       { src: daVillasVrij, alt: "Impressie van een vrijstaand landgoed met individuele villa's" },
       { src: daResidentie, alt: 'Impressie van de toegang tot een beveiligde residentie' },
       { src: daStrand, alt: 'Strand van Achakar aan de Atlantische kust van Tanger' },
-    ],
-  },
-
-  // ── NEST — Tanger, Route de Rabat ─────────────────────────────────────────
-  {
-    slug: 'nest',
-    naam: 'Nest',
-    stad: 'tanger',
-    stadNaam: 'Tanger',
-    regio: 'Tanger-Tetouan-Al Hoceima',
-    wijk: 'Route de Rabat',
-    types: ['Appartementen'],
-    kort: 'Moderne appartementen met twee slaapkamers aan de Route de Rabat in Tanger, in een beveiligde residentie met binnentuin, zwembad en ondergrondse parking.',
-    intro:
-      'Nest is een moderne appartementenresidentie aan de Route de Rabat in Tanger. De opzet is die van een gesloten, beveiligde wooncampus met aangelegde binnentuinen, een zwembad en ondergrondse parking. De appartementen hebben twee slaapkamers en twee badkamers. Maghreb Estates begeleidt internationale kopers bij de aankoop en de dossiercontrole van dit project.',
-    omschrijving: [
-      'Het project bestaat uit meerdere gebouwen in een R+4/R+5-opzet, gegroepeerd rond groene binnentuinen met een zwembad en een apart kinderbad. De architectuur is strak en eigentijds, met balkons aan de appartementen en veel aandacht voor de gemeenschappelijke buitenruimte.',
-      'De residentie is beveiligd met gecontroleerde toegang en bewakingscamera’s, en beschikt over een conciërge, een lift en een ondergrondse parkeergarage. De appartementen tellen twee slaapkamers en twee badkamers, met woonoppervlakten tussen circa 68 en 82 m².',
-      'Tanger is een van de snelst groeiende steden van Marokko en sterk verbonden met de diaspora uit het noorden. Wij helpen u bij de keuze van het juiste appartement, controleren de eigendomstitel en het contract, en begeleiden de overdracht — ook volledig op afstand.',
-    ],
-    kenmerken: [
-      { label: 'Stad', waarde: 'Tanger (Route de Rabat)' },
-      { label: 'Type', waarde: 'Appartementen — 2 slaapkamers, 2 badkamers' },
-      { label: 'Woonoppervlak', waarde: 'Circa 68–82 m²' },
-      { label: 'Opzet', waarde: 'Beveiligde residentie, R+4/R+5' },
-    ],
-    voorzieningen: [
-      'Beveiligde residentie met gecontroleerde toegang',
-      'Bewakingscamera’s en conciërge',
-      'Aangelegde binnentuinen en groenzones',
-      'Zwembad en apart kinderbad',
-      'Ondergrondse parkeergarage',
-      'Lift en balkon',
-    ],
-    woningtypen: [
-      { type: 'Appartement — 2 slaapkamers', details: '2 badkamers, circa 68–82 m², met balkon' },
-    ],
-    ligging:
-      'Nest ligt aan de Route de Rabat in Tanger, een uitvalsweg met veel nieuwbouwontwikkeling ten zuiden van het centrum. De exacte ligging binnen de wijk bespreken wij graag persoonlijk.',
-    mapsQuery: 'Route de Rabat, Tanger, Marokko',
-    prijsPerM2: { tekst: 'Richtprijs vanaf circa 11.000 MAD per m² (volgens de ontwikkelaar)' },
-    bron: 'https://tangerestates.com/aanbod/koop/route-de-rabat/moderne-appartementen-te-koop-tanger/',
-    hero: { src: nestGevel, alt: 'Moderne gevel van appartementenproject Nest in Tanger bij schemering' },
-    thumb: { src: nestGevel, alt: 'Appartementenproject Nest aan de Route de Rabat in Tanger' },
-    galerij: [
-      { src: nestGevel, alt: 'Gevel van Nest in Tanger bij schemering' },
-      { src: nestStraat, alt: 'Straatbeeld van de residentie Nest in Tanger' },
-      { src: nestTuinZwembad, alt: 'Binnentuin met zwembad bij Nest in Tanger' },
-      { src: nestZwembad, alt: 'Zwembad in de binnentuin van Nest in Tanger' },
-      { src: nestTuinLucht, alt: 'Luchtfoto van de binnentuin en het zwembad van Nest in Tanger' },
-      { src: nestMasterplan, alt: 'Overzicht van de volledige residentie Nest in Tanger' },
     ],
   },
 

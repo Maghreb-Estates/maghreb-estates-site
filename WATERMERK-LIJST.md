@@ -66,7 +66,7 @@ Vervangen: zet een schone versie onder exact dezelfde bestandsnaam in `src/asset
 
 ## Gecontroleerd en schoon
 
-Geen watermerk: Akenza, Al Boustane, Atlas Signature, Borj Al Andalous 3, Cabo Golf, CityZen, Dahlia, Domaine d'Achakar, Evergreen, Hermitage, Honest Prestige (1 en 2), Jnane, Le Lotus, Le Mirage, Life City Zenata, Lilia Flores, Nest, Oceanid Residence, Oscar II, Pavillon 1 en 2, Rosa Parc, Tamuda Beach Hotel, Tangerine, Terre d'Atlas en de algemene sitebeelden in `public/images/`.
+Geen watermerk: Akenza, Al Boustane, Atlas Signature, Borj Al Andalous 3, Cabo Golf, CityZen, Dahlia, Domaine d'Achakar, Evergreen, Hermitage, Honest Prestige (1 en 2), Jnane, Le Lotus, Le Mirage, Life City Zenata, Lilia Flores, Oceanid Residence, Oscar II, Pavillon 1 en 2, Rosa Parc, Tamuda Beach Hotel, Tangerine, Terre d'Atlas en de algemene sitebeelden in `public/images/`.
 
 Ook schoon binnen deels getroffen projecten: Cabo Hills (4 buitenbeelden), Oscar (2 luchtfoto's), Perla (4 buitenbeelden).
 

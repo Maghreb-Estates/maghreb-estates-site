@@ -63,6 +63,11 @@ const redirects = {
   ...Object.fromEntries(
     ['en', 'fr', 'ar'].map((l) => [`/${l}/properties/mohammedia/mocean/`, `/${l}/properties/mohammedia/`]),
   ),
+  // Nest uit het aanbod gehaald → stadspagina Tanger
+  '/aanbod/tanger/nest/': '/aanbod/tanger/',
+  ...Object.fromEntries(
+    ['en', 'fr', 'ar'].map((l) => [`/${l}/properties/tanger/nest/`, `/${l}/properties/tanger/`]),
+  ),
 };
 
 // URL's die niet in de sitemap horen: de geredirecte oude URL's (voorkomt dat
